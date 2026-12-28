@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarClock,
   CheckCircle2,
   Crown,
   Eye,
@@ -9,6 +10,7 @@ import {
   Lock,
   Send,
   ShieldCheck,
+  Unlock,
   UserCheck,
 } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
@@ -69,15 +71,15 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
   const [selectedRookies, setSelectedRookies] = useState<Record<string, boolean>>({});
   const [submissions, setSubmissions] = useState<KeeperSubmissionRow[]>([]);
   const [statusList, setStatusList] = useState<SubmissionStatusRow[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const [togglingReveal, setTogglingReveal] = useState(false);
+  const [togglingSetting, setTogglingSetting] = useState<'open' | 'reveal' | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tableMissing, setTableMissing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Always lock non-commissioners to their own franchiseId; default commissioners to their own team
   useEffect(() => {
     if (myFranchiseId) {
       setSelectedFranchiseId(myFranchiseId);
@@ -109,7 +111,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
       supabase.rpc('get_keeper_submission_status', { p_target_season: targetSeason }),
       supabase
         .from('keeper_portal_settings')
-        .select('is_revealed')
+        .select('is_open, is_revealed')
         .eq('target_season', targetSeason)
         .maybeSingle(),
     ]);
@@ -130,7 +132,6 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     if (!statusRes.error && Array.isArray(statusRes.data)) {
       setStatusList(statusRes.data as SubmissionStatusRow[]);
     } else if (!subsRes.error && subsRes.data) {
-      // Fallback if RPC isn't created yet
       setStatusList(
         (subsRes.data as KeeperSubmissionRow[]).map((s) => ({
           franchise_id: s.franchise_id,
@@ -141,7 +142,11 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     }
 
     if (!settingsRes.error && settingsRes.data) {
+      setIsOpen(Boolean(settingsRes.data.is_open));
       setRevealed(Boolean(settingsRes.data.is_revealed));
+    } else {
+      setIsOpen(false);
+      setRevealed(false);
     }
 
     setLoading(false);
@@ -151,7 +156,6 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     loadSubmissions();
   }, [targetSeason, myFranchiseId, isCommissioner]);
 
-  // Pre-fill existing submission when switching franchise
   useEffect(() => {
     if (!activeProfile) return;
     const existing = submissions.find((s) => s.franchise_id === activeProfile.franchiseId);
@@ -172,15 +176,16 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     setSelectedRookies((prev) => ({ ...prev, [playerName]: !prev[playerName] }));
   };
 
-  const handleToggleReveal = async () => {
+  const handleToggleOpen = async () => {
     if (!supabase || !isCommissioner) return;
-    setTogglingReveal(true);
+    setTogglingSetting('open');
     setErrorMsg(null);
-    const nextState = !revealed;
+    const nextOpen = !isOpen;
     const { error } = await supabase.from('keeper_portal_settings').upsert(
       {
         target_season: targetSeason,
-        is_revealed: nextState,
+        is_open: nextOpen,
+        is_revealed: revealed,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'target_season' }
@@ -188,15 +193,38 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     if (error) {
       setErrorMsg(error.message);
     } else {
-      setRevealed(nextState);
+      setIsOpen(nextOpen);
+    }
+    setTogglingSetting(null);
+  };
+
+  const handleToggleReveal = async () => {
+    if (!supabase || !isCommissioner) return;
+    setTogglingSetting('reveal');
+    setErrorMsg(null);
+    const nextReveal = !revealed;
+    const { error } = await supabase.from('keeper_portal_settings').upsert(
+      {
+        target_season: targetSeason,
+        is_open: isOpen,
+        is_revealed: nextReveal,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'target_season' }
+    );
+    if (error) {
+      setErrorMsg(error.message);
+    } else {
+      setRevealed(nextReveal);
       await loadSubmissions();
     }
-    setTogglingReveal(false);
+    setTogglingSetting(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase || !activeProfile) return;
+    if (!isOpen && !isCommissioner) return;
     setSaving(true);
     setStatusMsg(null);
     setErrorMsg(null);
@@ -236,6 +264,8 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     [statusList]
   );
 
+  const lockedForCurrentUser = !isOpen && !isCommissioner;
+
   return (
     <div className="space-y-6">
       <section className="broadcast-hero">
@@ -257,33 +287,61 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
           </div>
 
           {isCommissioner ? (
-            <button
-              type="button"
-              disabled={togglingReveal || tableMissing}
-              onClick={handleToggleReveal}
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 ${
-                revealed
-                  ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
-                  : 'border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10'
-              }`}
-            >
-              {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              {togglingReveal
-                ? 'Updating...'
-                : revealed
-                  ? 'Re-Seal All Keepers'
-                  : 'Commissioner: Reveal All'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={togglingSetting !== null || tableMissing}
+                onClick={handleToggleOpen}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 ${
+                  isOpen
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
+                }`}
+              >
+                {isOpen ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                {togglingSetting === 'open'
+                  ? 'Updating...'
+                  : isOpen
+                    ? 'Portal Open (Click to Lock)'
+                    : 'Portal Locked (Click to Open)'}
+              </button>
+
+              <button
+                type="button"
+                disabled={togglingSetting !== null || tableMissing}
+                onClick={handleToggleReveal}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 ${
+                  revealed
+                    ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
+                    : 'border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10'
+                }`}
+              >
+                {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {togglingSetting === 'reveal'
+                  ? 'Updating...'
+                  : revealed
+                    ? 'Re-Seal All Keepers'
+                    : 'Reveal All'}
+              </button>
+            </div>
           ) : (
-            <div
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold uppercase tracking-wider ${
-                revealed
-                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                  : 'border-white/10 bg-white/5 text-zinc-400'
-              }`}
-            >
-              {revealed ? <Eye className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-              {revealed ? 'Picks Revealed' : 'Sealed Envelope Mode'}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold uppercase tracking-wider ${
+                  isOpen
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                    : 'border-rose-400/35 bg-rose-500/10 text-rose-300'
+                }`}
+              >
+                {isOpen ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                {isOpen ? 'Submissions Open' : 'Submissions Locked'}
+              </div>
+              {revealed && (
+                <div className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <Eye className="h-4 w-4" />
+                  Picks Revealed
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -298,7 +356,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
           <p className="mt-2 text-xs leading-relaxed text-amber-100/90">
             Open your Supabase dashboard → <strong>SQL Editor</strong> and run the included{' '}
             <code className="rounded bg-black/40 px-1.5 py-0.5">
-              supabase/franchise_identity_and_keepers.sql
+              supabase/keeper_window_lock.sql
             </code>{' '}
             script, then refresh this page.
           </p>
@@ -306,16 +364,21 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
       )}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        {/* Submission Form */}
+        {/* Submission Form or Locked Notice */}
         <form onSubmit={handleSubmit} className="broadcast-card space-y-5 p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h3 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
                 Submit {targetSeason} Keepers
               </h3>
               {isCommissioner && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
                   <Crown className="h-3 w-3" /> Commish Mode
+                </span>
+              )}
+              {isCommissioner && !isOpen && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                  <Lock className="h-3 w-3" /> Locked for Managers
                 </span>
               )}
             </div>
@@ -341,7 +404,25 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
             ) : null}
           </div>
 
-          {!activeProfile ? (
+          {lockedForCurrentUser ? (
+            <div className="rounded-xl border border-white/10 bg-[#090c10]/70 p-8 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-400/10 text-amber-300">
+                <CalendarClock className="h-6 w-6" />
+              </div>
+              <h4 className="mt-4 font-display text-2xl font-extrabold uppercase tracking-wide text-white">
+                {targetSeason} Keeper Window Is Locked
+              </h4>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-zinc-400">
+                The Commissioner has locked keeper declarations for now. When it gets closer to the{' '}
+                {targetSeason} draft, this portal will unlock so you can submit your Round 2 Veteran
+                Keeper and eligible Rookie Keepers.
+              </p>
+              <p className="mt-3 text-[11px] text-zinc-500">
+                You can still preview your eligible players anytime in{' '}
+                <strong className="text-zinc-300">Keepers → Keeper Tracker</strong>.
+              </p>
+            </div>
+          ) : !activeProfile ? (
             <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-6 text-center">
               <Lock className="mx-auto h-8 w-8 text-amber-300" />
               <h4 className="mt-3 font-display text-xl font-bold uppercase text-white">
@@ -482,7 +563,9 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                           <CheckCircle2 className="h-3 w-3" /> Submitted
                         </span>
                       ) : (
-                        <span className="text-[11px] text-zinc-500">Pending</span>
+                        <span className="text-[11px] text-zinc-500">
+                          {isOpen ? 'Pending' : 'Locked'}
+                        </span>
                       )}
                     </div>
                     {hasSubmitted && (
