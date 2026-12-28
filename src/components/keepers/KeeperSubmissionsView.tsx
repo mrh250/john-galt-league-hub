@@ -224,7 +224,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase || !activeProfile) return;
-    if (!isOpen && !isCommissioner) return;
+    if (!isOpen) return;
     setSaving(true);
     setStatusMsg(null);
     setErrorMsg(null);
@@ -264,7 +264,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     [statusList]
   );
 
-  const lockedForCurrentUser = !isOpen && !isCommissioner;
+  const lockedForCurrentUser = !isOpen;
 
   return (
     <div className="space-y-6">
@@ -273,7 +273,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-300">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Official Draft Day Declarations • {targetSeason}
+              Official Draft Day Declarations â€¢ {targetSeason}
             </div>
             <h2 className="mt-3 font-display text-4xl font-extrabold uppercase tracking-tight text-white sm:text-5xl">
               Keeper Submission Portal
@@ -354,7 +354,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
             One-Time Supabase Table Setup Needed
           </div>
           <p className="mt-2 text-xs leading-relaxed text-amber-100/90">
-            Open your Supabase dashboard → <strong>SQL Editor</strong> and run the included{' '}
+            Open your Supabase dashboard â†’ <strong>SQL Editor</strong> and run the included{' '}
             <code className="rounded bg-black/40 px-1.5 py-0.5">
               supabase/keeper_window_lock.sql
             </code>{' '}
@@ -392,7 +392,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                 {profiles.map((p) => (
                   <option key={p.franchiseId} value={p.franchiseId} className="bg-[#090c10]">
                     {p.managerName} ({p.teamName})
-                    {p.franchiseId === myFranchiseId ? ' — Your Team' : ''}
+                    {p.franchiseId === myFranchiseId ? ' â€” Your Team' : ''}
                   </option>
                 ))}
               </select>
@@ -419,7 +419,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
               </p>
               <p className="mt-3 text-[11px] text-zinc-500">
                 You can still preview your eligible players anytime in{' '}
-                <strong className="text-zinc-300">Keepers → Keeper Tracker</strong>.
+                <strong className="text-zinc-300">Keepers â†’ Keeper Tracker</strong>.
               </p>
             </div>
           ) : !activeProfile ? (
@@ -455,11 +455,11 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                   className="w-full rounded-xl border border-white/10 bg-[#090c10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                 >
                   <option value="" className="bg-[#090c10]">
-                    — No Veteran Keeper (Keep Round 2 Pick) —
+                    â€” No Veteran Keeper (Keep Round 2 Pick) â€”
                   </option>
                   {activeProfile.veteranCandidates.map((v) => (
                     <option key={v.playerId} value={v.playerName} className="bg-[#090c10]">
-                      {v.playerName} ({v.position} • {v.nflTeam}) — Round 2
+                      {v.playerName} ({v.position} â€¢ {v.nflTeam}) â€” Round 2
                     </option>
                   ))}
                 </select>
@@ -491,7 +491,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                           <div>
                             <div className="font-semibold">{r.playerName}</div>
                             <div className="text-xs text-zinc-400">
-                              {r.position} • Drafted {r.draftedSeason}
+                              {r.position} â€¢ Drafted {r.draftedSeason}
                             </div>
                           </div>
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
