@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Award, Crown, Flame, KeyRound, Skull, Swords, Trophy, UserCheck } from 'lucide-react';
 import { DraftPick, SeasonDocument } from '../../types/league';
 import { buildAllTimeSummaries, buildHeadToHeadMatrix } from '../../utils/statsHelpers';
 
 interface Props {
   seasons: SeasonDocument[];
+  myFranchiseId?: string | null;
 }
 
 function playerIdentity(pick: DraftPick): string {
@@ -14,14 +15,20 @@ function playerIdentity(pick: DraftPick): string {
     .replace(/[^a-z0-9]/g, '')}`;
 }
 
-export const FranchiseSpotlightView: React.FC<Props> = ({ seasons }) => {
+export const FranchiseSpotlightView: React.FC<Props> = ({ seasons, myFranchiseId }) => {
   const summaries = useMemo(
     () => [...buildAllTimeSummaries(seasons)].sort((a, b) => b.fpm - a.fpm),
     [seasons]
   );
   const h2h = useMemo(() => buildHeadToHeadMatrix(seasons), [seasons]);
 
-  const [selectedId, setSelectedId] = useState<string>(summaries[0]?.franchiseId || '');
+  const [selectedId, setSelectedId] = useState<string>(myFranchiseId || summaries[0]?.franchiseId || '');
+
+  useEffect(() => {
+    if (myFranchiseId) {
+      setSelectedId(myFranchiseId);
+    }
+  }, [myFranchiseId]);
   const active = summaries.find((s) => s.franchiseId === selectedId) || summaries[0];
 
   const profile = useMemo(() => {

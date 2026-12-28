@@ -1,13 +1,15 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Crown,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
   Send,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
 import { evaluateKeepersClient } from '../../utils/keeperEvaluator';
@@ -18,6 +20,9 @@ interface Props {
   manualRookieOverrides: Record<string, boolean>;
   userEmail: string;
   userDisplayName: string;
+  myFranchiseId: string | null;
+  isCommissioner: boolean;
+  onRequestClaimTeam?: () => void;
 }
 
 interface KeeperSubmissionRow {
@@ -31,11 +36,20 @@ interface KeeperSubmissionRow {
   updated_at: string;
 }
 
+interface SubmissionStatusRow {
+  franchise_id: string;
+  manager_name: string;
+  updated_at: string;
+}
+
 export const KeeperSubmissionsView: React.FC<Props> = ({
   seasons,
   manualRookieOverrides,
   userEmail,
   userDisplayName,
+  myFranchiseId,
+  isCommissioner,
+  onRequestClaimTeam,
 }) => {
   const latestSeason = useMemo(
     () => [...seasons].sort((a, b) => b.season - a.season)[0]?.season || 2026,
@@ -49,46 +63,93 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
   );
 
   const [selectedFranchiseId, setSelectedFranchiseId] = useState<string>(
-    profiles[0]?.franchiseId || ''
+    myFranchiseId || profiles[0]?.franchiseId || ''
   );
   const [selectedVet, setSelectedVet] = useState<string>('');
   const [selectedRookies, setSelectedRookies] = useState<Record<string, boolean>>({});
   const [submissions, setSubmissions] = useState<KeeperSubmissionRow[]>([]);
+  const [statusList, setStatusList] = useState<SubmissionStatusRow[]>([]);
   const [revealed, setRevealed] = useState(false);
+  const [togglingReveal, setTogglingReveal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tableMissing, setTableMissing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const activeProfile =
-    profiles.find((p) => p.franchiseId === selectedFranchiseId) || profiles[0];
+  // Always lock non-commissioners to their own franchiseId; default commissioners to their own team
+  useEffect(() => {
+    if (myFranchiseId) {
+      setSelectedFranchiseId(myFranchiseId);
+    } else if (isCommissioner && !selectedFranchiseId && profiles[0]) {
+      setSelectedFranchiseId(profiles[0].franchiseId);
+    }
+  }, [myFranchiseId, isCommissioner, profiles]);
+
+  const activeProfile = useMemo(() => {
+    if (!isCommissioner) {
+      if (!myFranchiseId) return null;
+      return profiles.find((p) => p.franchiseId === myFranchiseId) || null;
+    }
+    return profiles.find((p) => p.franchiseId === selectedFranchiseId) || profiles[0] || null;
+  }, [isCommissioner, myFranchiseId, profiles, selectedFranchiseId]);
 
   const loadSubmissions = async () => {
     if (!supabase) return;
     setLoading(true);
     setTableMissing(false);
-    const { data, error } = await supabase
-      .from('keeper_submissions')
-      .select('*')
-      .eq('target_season', targetSeason)
-      .order('updated_at', { ascending: false });
+    setErrorMsg(null);
 
-    if (error) {
-      if (error.code === '42P01' || error.message.toLowerCase().includes('does not exist')) {
+    const [subsRes, statusRes, settingsRes] = await Promise.all([
+      supabase
+        .from('keeper_submissions')
+        .select('*')
+        .eq('target_season', targetSeason)
+        .order('updated_at', { ascending: false }),
+      supabase.rpc('get_keeper_submission_status', { p_target_season: targetSeason }),
+      supabase
+        .from('keeper_portal_settings')
+        .select('is_revealed')
+        .eq('target_season', targetSeason)
+        .maybeSingle(),
+    ]);
+
+    if (subsRes.error) {
+      if (
+        subsRes.error.code === '42P01' ||
+        subsRes.error.message.toLowerCase().includes('does not exist')
+      ) {
         setTableMissing(true);
       } else {
-        setErrorMsg(error.message);
+        setErrorMsg(subsRes.error.message);
       }
-    } else if (data) {
-      setSubmissions(data as KeeperSubmissionRow[]);
+    } else if (subsRes.data) {
+      setSubmissions(subsRes.data as KeeperSubmissionRow[]);
     }
+
+    if (!statusRes.error && Array.isArray(statusRes.data)) {
+      setStatusList(statusRes.data as SubmissionStatusRow[]);
+    } else if (!subsRes.error && subsRes.data) {
+      // Fallback if RPC isn't created yet
+      setStatusList(
+        (subsRes.data as KeeperSubmissionRow[]).map((s) => ({
+          franchise_id: s.franchise_id,
+          manager_name: s.manager_name,
+          updated_at: s.updated_at,
+        }))
+      );
+    }
+
+    if (!settingsRes.error && settingsRes.data) {
+      setRevealed(Boolean(settingsRes.data.is_revealed));
+    }
+
     setLoading(false);
   };
 
   useEffect(() => {
     loadSubmissions();
-  }, [targetSeason]);
+  }, [targetSeason, myFranchiseId, isCommissioner]);
 
   // Pre-fill existing submission when switching franchise
   useEffect(() => {
@@ -109,6 +170,28 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
 
   const toggleRookie = (playerName: string) => {
     setSelectedRookies((prev) => ({ ...prev, [playerName]: !prev[playerName] }));
+  };
+
+  const handleToggleReveal = async () => {
+    if (!supabase || !isCommissioner) return;
+    setTogglingReveal(true);
+    setErrorMsg(null);
+    const nextState = !revealed;
+    const { error } = await supabase.from('keeper_portal_settings').upsert(
+      {
+        target_season: targetSeason,
+        is_revealed: nextState,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'target_season' }
+    );
+    if (error) {
+      setErrorMsg(error.message);
+    } else {
+      setRevealed(nextState);
+      await loadSubmissions();
+    }
+    setTogglingReveal(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -148,6 +231,11 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     setSaving(false);
   };
 
+  const submittedFranchiseIds = useMemo(
+    () => new Set(statusList.map((s) => s.franchise_id)),
+    [statusList]
+  );
+
   return (
     <div className="space-y-6">
       <section className="broadcast-hero">
@@ -155,30 +243,49 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-300">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Official Draft Day Declarations â€¢ {targetSeason}
+              Official Draft Day Declarations • {targetSeason}
             </div>
             <h2 className="mt-3 font-display text-4xl font-extrabold uppercase tracking-tight text-white sm:text-5xl">
               Keeper Submission Portal
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-zinc-400">
               Lock in your <strong>Round 2 Veteran Keeper</strong> and any{' '}
-              <strong>Eligible Rookie Keepers</strong> for the {targetSeason} draft. Submissions
-              stay sealed until reveal day.
+              <strong>Eligible Rookie Keepers</strong> for the {targetSeason} draft. Everyone can
+              see who has turned in their picks, while the actual players stay sealed until the
+              Commissioner triggers Reveal Day.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setRevealed((r) => !r)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-              revealed
-                ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
-                : 'border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10'
-            }`}
-          >
-            {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            {revealed ? 'Hide Picks (Sealed Mode)' : 'Commissioner Reveal All'}
-          </button>
+          {isCommissioner ? (
+            <button
+              type="button"
+              disabled={togglingReveal || tableMissing}
+              onClick={handleToggleReveal}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 ${
+                revealed
+                  ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
+                  : 'border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10'
+              }`}
+            >
+              {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {togglingReveal
+                ? 'Updating...'
+                : revealed
+                  ? 'Re-Seal All Keepers'
+                  : 'Commissioner: Reveal All'}
+            </button>
+          ) : (
+            <div
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold uppercase tracking-wider ${
+                revealed
+                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                  : 'border-white/10 bg-white/5 text-zinc-400'
+              }`}
+            >
+              {revealed ? <Eye className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              {revealed ? 'Picks Revealed' : 'Sealed Envelope Mode'}
+            </div>
+          )}
         </div>
       </section>
 
@@ -189,12 +296,11 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
             One-Time Supabase Table Setup Needed
           </div>
           <p className="mt-2 text-xs leading-relaxed text-amber-100/90">
-            Open your Supabase dashboard â†’ <strong>SQL Editor</strong> and run the included{' '}
+            Open your Supabase dashboard → <strong>SQL Editor</strong> and run the included{' '}
             <code className="rounded bg-black/40 px-1.5 py-0.5">
-              supabase/keeper_submissions.sql
+              supabase/franchise_identity_and_keepers.sql
             </code>{' '}
-            script to create the <code className="rounded bg-black/40 px-1.5 py-0.5">keeper_submissions</code>{' '}
-            table, then refresh this page.
+            script, then refresh this page.
           </p>
         </div>
       )}
@@ -203,23 +309,60 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
         {/* Submission Form */}
         <form onSubmit={handleSubmit} className="broadcast-card space-y-5 p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <h3 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
-              Submit {targetSeason} Keepers
-            </h3>
-            <select
-              value={activeProfile?.franchiseId || ''}
-              onChange={(e) => setSelectedFranchiseId(e.target.value)}
-              className="rounded-lg border border-white/15 bg-[#090c10] px-3 py-2 text-sm font-semibold text-white outline-none focus:border-emerald-500"
-            >
-              {profiles.map((p) => (
-                <option key={p.franchiseId} value={p.franchiseId} className="bg-[#090c10]">
-                  {p.managerName} ({p.teamName})
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2.5">
+              <h3 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
+                Submit {targetSeason} Keepers
+              </h3>
+              {isCommissioner && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  <Crown className="h-3 w-3" /> Commish Mode
+                </span>
+              )}
+            </div>
+
+            {isCommissioner ? (
+              <select
+                value={activeProfile?.franchiseId || ''}
+                onChange={(e) => setSelectedFranchiseId(e.target.value)}
+                className="rounded-lg border border-white/15 bg-[#090c10] px-3 py-2 text-sm font-semibold text-white outline-none focus:border-emerald-500"
+              >
+                {profiles.map((p) => (
+                  <option key={p.franchiseId} value={p.franchiseId} className="bg-[#090c10]">
+                    {p.managerName} ({p.teamName})
+                    {p.franchiseId === myFranchiseId ? ' — Your Team' : ''}
+                  </option>
+                ))}
+              </select>
+            ) : activeProfile ? (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-sm font-semibold text-emerald-200">
+                <UserCheck className="h-4 w-4 text-emerald-400" />
+                {activeProfile.managerName} ({activeProfile.teamName})
+              </div>
+            ) : null}
           </div>
 
-          {activeProfile && (
+          {!activeProfile ? (
+            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-6 text-center">
+              <Lock className="mx-auto h-8 w-8 text-amber-300" />
+              <h4 className="mt-3 font-display text-xl font-bold uppercase text-white">
+                Link Your Franchise to Submit Keepers
+              </h4>
+              <p className="mx-auto mt-1 max-w-md text-xs text-zinc-300">
+                Keeper submissions are locked to each manager&apos;s own franchise so nobody can
+                view or edit another team&apos;s picks. Claim your team first to unlock your ballot.
+              </p>
+              {onRequestClaimTeam && (
+                <button
+                  type="button"
+                  onClick={onRequestClaimTeam}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-950 transition hover:bg-emerald-400"
+                >
+                  <UserCheck className="h-4 w-4" />
+                  Link My Franchise Now
+                </button>
+              )}
+            </div>
+          ) : (
             <>
               <div>
                 <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -231,11 +374,11 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                   className="w-full rounded-xl border border-white/10 bg-[#090c10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                 >
                   <option value="" className="bg-[#090c10]">
-                    â€” No Veteran Keeper (Keep Round 2 Pick) â€”
+                    — No Veteran Keeper (Keep Round 2 Pick) —
                   </option>
                   {activeProfile.veteranCandidates.map((v) => (
                     <option key={v.playerId} value={v.playerName} className="bg-[#090c10]">
-                      {v.playerName} ({v.position} â€¢ {v.nflTeam}) â€” Round 2
+                      {v.playerName} ({v.position} • {v.nflTeam}) — Round 2
                     </option>
                   ))}
                 </select>
@@ -267,7 +410,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                           <div>
                             <div className="font-semibold">{r.playerName}</div>
                             <div className="text-xs text-zinc-400">
-                              {r.position} â€¢ Drafted {r.draftedSeason}
+                              {r.position} • Drafted {r.draftedSeason}
                             </div>
                           </div>
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
@@ -308,7 +451,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
         <div className="broadcast-card overflow-hidden">
           <div className="border-b border-white/10 px-4 py-3">
             <h3 className="font-display text-xl font-bold uppercase tracking-wide text-white">
-              League Submissions ({submissions.length}/{profiles.length})
+              League Submissions ({submittedFranchiseIds.size}/{profiles.length})
             </h3>
           </div>
           <div className="divide-y divide-white/5">
@@ -316,13 +459,25 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
               <div className="p-6 text-center text-xs text-zinc-500">Loading submissions...</div>
             ) : (
               profiles.map((p) => {
+                const hasSubmitted = submittedFranchiseIds.has(p.franchiseId);
                 const sub = submissions.find((s) => s.franchise_id === p.franchiseId);
-                const isOwn = sub?.submitted_by_email === userEmail;
+                const isOwn = myFranchiseId === p.franchiseId;
+                const canSeeDetails = Boolean(sub && (revealed || isOwn || isCommissioner));
                 return (
-                  <div key={p.franchiseId} className="px-4 py-3">
+                  <div
+                    key={p.franchiseId}
+                    className={`px-4 py-3 ${isOwn ? 'bg-emerald-500/[0.06]' : ''}`}
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-white">{p.managerName}</span>
-                      {sub ? (
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-white">{p.managerName}</span>
+                        {isOwn && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      {hasSubmitted ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" /> Submitted
                         </span>
@@ -330,9 +485,9 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
                         <span className="text-[11px] text-zinc-500">Pending</span>
                       )}
                     </div>
-                    {sub && (
+                    {hasSubmitted && (
                       <div className="mt-1.5 text-xs text-zinc-400">
-                        {revealed || isOwn ? (
+                        {canSeeDetails && sub ? (
                           <div className="space-y-1">
                             <div>
                               <span className="text-amber-300">VET (Rd 2):</span>{' '}
@@ -364,4 +519,3 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
     </div>
   );
 };
-

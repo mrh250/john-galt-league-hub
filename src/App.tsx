@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
 import {
   ArrowLeftRight,
@@ -9,6 +9,7 @@ import {
   CalendarRange,
   ChevronDown,
   ClipboardList,
+  Crown,
   KeyRound,
   LineChart,
   LogOut,
@@ -44,12 +45,14 @@ import { DraftArchiveView } from './components/keepers/DraftArchiveView';
 import { KeeperSubmissionsView } from './components/keepers/KeeperSubmissionsView';
 import { SplashLoginGate } from './components/SplashLoginGate';
 import { BroadcastTicker } from './components/BroadcastTicker';
+import { ClaimFranchiseBanner, FranchiseOption } from './components/ClaimFranchiseBanner';
 import {
   applyFranchiseLineage,
   DEFAULT_LINEAGE_CONFIG,
   FranchiseLineageConfig,
 } from './utils/lineage';
 import { supabase } from './lib/supabase';
+import { FranchiseMember, fetchFranchiseMembers } from './lib/franchiseMember';
 
 type KeepersPageId = 'keepers:tracker' | 'keepers:submissions' | 'keepers:draft-archive';
 type StatsPageId =
@@ -178,6 +181,13 @@ export default function App() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [manualRookieOverrides, setManualRookieOverrides] = useState<Record<string, boolean>>({});
 
+  // Franchise identity state (email -> franchise_id + commissioner role)
+  const [claimedMembers, setClaimedMembers] = useState<FranchiseMember[]>([]);
+  const [myMember, setMyMember] = useState<FranchiseMember | null>(null);
+  const [membersTableMissing, setMembersTableMissing] = useState<boolean>(false);
+  const [membersLoaded, setMembersLoaded] = useState<boolean>(false);
+  const [claimBannerDismissed, setClaimBannerDismissed] = useState<boolean>(false);
+
   useEffect(() => {
     let rafId = 0;
     const onScroll = () => {
@@ -221,6 +231,25 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  const refreshMembers = useCallback(async () => {
+    const email = session?.user?.email;
+    if (!email) {
+      setClaimedMembers([]);
+      setMyMember(null);
+      setMembersLoaded(false);
+      return;
+    }
+    const res = await fetchFranchiseMembers(email);
+    setClaimedMembers(res.members);
+    setMyMember(res.myMember);
+    setMembersTableMissing(res.tableMissing);
+    setMembersLoaded(true);
+  }, [session?.user?.email]);
+
+  useEffect(() => {
+    refreshMembers();
+  }, [refreshMembers]);
 
   useEffect(() => {
     const loadStaticData = async () => {
@@ -280,6 +309,18 @@ export default function App() {
     [rawSeasons, lineageConfig]
   );
 
+  const activeFranchises = useMemo<FranchiseOption[]>(() => {
+    if (seasons.length === 0) return [];
+    const latest = [...seasons].sort((a, b) => b.season - a.season)[0];
+    return latest.teams
+      .map((t) => ({
+        franchiseId: t.franchiseId,
+        managerName: t.managerName,
+        teamName: t.teamName,
+      }))
+      .sort((a, b) => a.managerName.localeCompare(b.managerName));
+  }, [seasons]);
+
   const seasonSpan = useMemo(() => {
     if (seasons.length === 0) return '';
     const years = seasons.map((s) => s.season).sort((a, b) => a - b);
@@ -312,6 +353,7 @@ export default function App() {
       await supabase.auth.signOut();
     }
     setSession(null);
+    setMyMember(null);
     setOpenMenu(null);
   };
 
@@ -335,10 +377,14 @@ export default function App() {
   }
 
   const userDisplayName =
+    myMember?.manager_name ||
     (session.user.user_metadata?.display_name as string | undefined) ||
     (session.user.user_metadata?.full_name as string | undefined) ||
     session.user.email?.split('@')[0] ||
     'Manager';
+
+  const myFranchiseId = myMember?.franchise_id || null;
+  const isCommissioner = Boolean(myMember?.is_commissioner);
 
   const isKeepersActive = activeTab.startsWith('keepers:');
   const isStatsActive = activeTab.startsWith('stats:');
@@ -348,6 +394,14 @@ export default function App() {
     setOpenMenu(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const showClaimBanner =
+    Boolean(session.user.email) &&
+    membersLoaded &&
+    !membersTableMissing &&
+    !myMember &&
+    !claimBannerDismissed &&
+    activeFranchises.length > 0;
 
   return (
     <div className="min-h-screen text-zinc-100">
@@ -548,13 +602,31 @@ export default function App() {
             </button>
 
             <div className="ml-1 flex items-center gap-1.5 border-l border-white/10 pl-3">
-              <span
-                title={session.user.email || userDisplayName}
-                className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 sm:inline-flex"
+              <button
+                type="button"
+                onClick={() => {
+                  if (myFranchiseId) {
+                    selectTab('stats:franchise-spotlight');
+                  } else {
+                    setClaimBannerDismissed(false);
+                  }
+                }}
+                title={
+                  myFranchiseId
+                    ? `View your Franchise Spotlight (${session.user.email})`
+                    : `Click to link your franchise (${session.user.email})`
+                }
+                className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/10 sm:inline-flex"
               >
                 <User className="h-3.5 w-3.5 text-emerald-400" />
-                {userDisplayName}
-              </span>
+                <span>{userDisplayName}</span>
+                {isCommissioner && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-300">
+                    <Crown className="h-2.5 w-2.5" />
+                    Commish
+                  </span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -572,11 +644,22 @@ export default function App() {
       <BroadcastTicker seasons={seasons} />
 
       <main key={activeTab} className="animate-page-enter w-full px-4 py-8 sm:px-6 lg:px-10">
+        {showClaimBanner && (
+          <ClaimFranchiseBanner
+            userEmail={session.user.email || ''}
+            franchises={activeFranchises}
+            claimedMembers={claimedMembers}
+            onClaimed={refreshMembers}
+            onDismiss={() => setClaimBannerDismissed(true)}
+          />
+        )}
+
         {activeTab === 'keepers:tracker' && (
           <KeeperTrackerView
             seasons={seasons}
             manualRookieOverrides={manualRookieOverrides}
             onToggleRookieOverride={handleToggleRookieOverride}
+            myFranchiseId={myFranchiseId}
           />
         )}
         {activeTab === 'keepers:submissions' && (
@@ -585,6 +668,12 @@ export default function App() {
             manualRookieOverrides={manualRookieOverrides}
             userEmail={session.user.email || ''}
             userDisplayName={userDisplayName}
+            myFranchiseId={myFranchiseId}
+            isCommissioner={isCommissioner}
+            onRequestClaimTeam={() => {
+              setClaimBannerDismissed(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
         {activeTab === 'keepers:draft-archive' && <DraftArchiveView seasons={seasons} />}
@@ -599,7 +688,7 @@ export default function App() {
         {activeTab === 'stats:playoff-vault' && <PlayoffVaultView seasons={seasons} />}
         {activeTab === 'stats:transactions' && <TransactionLedgerView seasons={seasons} />}
         {activeTab === 'stats:franchise-spotlight' && (
-          <FranchiseSpotlightView seasons={seasons} />
+          <FranchiseSpotlightView seasons={seasons} myFranchiseId={myFranchiseId} />
         )}
         {activeTab === 'seasons' && <SeasonArchiveView seasons={seasons} />}
         {activeTab === 'rules' && <RulesView />}

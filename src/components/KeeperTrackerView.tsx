@@ -21,6 +21,7 @@ interface Props {
   seasons: SeasonDocument[];
   manualRookieOverrides: Record<string, boolean>;
   onToggleRookieOverride: (season: number, playerId: string, nextValue: boolean) => void;
+  myFranchiseId?: string | null;
 }
 
 const DRAFT_ROUNDS = Array.from({ length: 16 }, (_, i) => i + 1);
@@ -29,11 +30,17 @@ export const KeeperTrackerView: React.FC<Props> = ({
   seasons,
   manualRookieOverrides,
   onToggleRookieOverride,
+  myFranchiseId,
 }) => {
-  const profiles = useMemo(
-    () => evaluateKeepersClient(seasons, manualRookieOverrides),
-    [seasons, manualRookieOverrides]
-  );
+  const profiles = useMemo(() => {
+    const list = evaluateKeepersClient(seasons, manualRookieOverrides);
+    if (!myFranchiseId) return list;
+    return [...list].sort((a, b) => {
+      if (a.franchiseId === myFranchiseId) return -1;
+      if (b.franchiseId === myFranchiseId) return 1;
+      return 0;
+    });
+  }, [seasons, manualRookieOverrides, myFranchiseId]);
 
   const latestSeasonYear = useMemo(
     () => (seasons.length > 0 ? Math.max(...seasons.map((s) => s.season)) : 2026),
