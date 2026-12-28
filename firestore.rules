@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public read-only access for league history, stats, and keeper boards
+    match /league/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /franchises/{franchiseId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /managers/{managerId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // Keep OAuth tokens strictly private (server-side Admin SDK only)
+    match /yahooSync/{docId} {
+      allow read: if docId == 'status';
+      allow write: if false;
+    }
+    // Allow commissioner overrides for rookie flags / keeper selections if authenticated
+    // (For production, restrict to request.auth.uid == '<COMMISSIONER_UID>')
+    match /keeperOverrides/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "description": "Maps manager names, team names, or Yahoo manager GUIDs to a single canonical franchise across seasons.",
+  "merges": [
+    {
+      "canonicalId": "lineage_rudy_kevin",
+      "displayName": "Kevin R.",
+      "matchNames": ["rudy", "kevin", "double check deez nuts"],
+      "matchGuids": [
+        "RM3IQGL7GHLOJCOHDUHT6IMJJE",
+        "VWYJI7OPRQCSZ2VV4XKCKAYRQY"
+      ]
+    },
+{
+      "canonicalId": "lineage_addison_ryan",
+      "displayName": "Ryan (ex-Addison, ex-Max)",
+      "matchNames": ["addison", "ryan", "gsk", "sir snacks", "forced[butt]fumble", "capnsano"],
+      "matchGuids": [
+        "ZFBFBHWZM5OKTMIKEAVCUZNKQY",
+        "LUQH52UGOW4JWBAAMBNLY5L6ZI",
+        "7OZDLIYFVRFFSW3BRC3FS3P3DM"
+      ]
+    },
+    {
+      "canonicalId": "lineage_pete_mf",
+      "displayName": "MF (ex-Pete, ex-David)",
+      "matchNames": ["pete", "mf", "cptnsano", "kissin tds", "hoppy growlers"],
+      "matchGuids": ["DQWN5Q53TDQ64TOEIKTXUN2MJU"]
+    },
+    {
+      "canonicalId": "lineage_mark",
+      "displayName": "Mark",
+      "matchNames": ["mark"],
+      "matchGuids": []
+    },
+    {
+      "canonicalId": "lineage_garret",
+      "displayName": "Garret",
+      "matchNames": ["garret", "garrett", "dufflings"],
+      "matchGuids": []
+    },
+    {
+      "canonicalId": "lineage_sean",
+      "displayName": "Sean",
+      "matchNames": ["sean", "s calla", "callahan", "fromtighttolooseends"],
+      "matchGuids": []
+    }
+  ]
+}

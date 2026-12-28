@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --parallax-y: 0px;
+}
+
+@layer base {
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #070a0f;
+    background-image:
+      radial-gradient(ellipse 75% 45% at 15% -5%, rgba(16, 185, 129, 0.24), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 88% -5%, rgba(245, 158, 11, 0.2), transparent 62%),
+      linear-gradient(180deg, rgba(7, 10, 15, 0.62) 0%, rgba(7, 10, 15, 0.84) 55%, rgba(7, 10, 15, 0.94) 100%),
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        transparent 1px,
+        transparent 96px
+      ),
+      url('./assets/stadium-hero.jpg');
+    background-size: auto, auto, auto, auto, cover;
+    background-position: center, center, center, center, center top;
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  .broadcast-hero {
+    @apply relative overflow-hidden rounded-2xl border border-white/15 bg-[#0c1119]/85 p-6 shadow-2xl shadow-black/70 backdrop-blur-md;
+  }
+
+  /* Cinematic parallax turf backdrop inside every broadcast-hero */
+  .broadcast-hero::before {
+    content: '';
+    position: absolute;
+    inset: -40px 0 -40px 0;
+    background-image:
+      linear-gradient(115deg, rgba(9, 12, 16, 0.88) 15%, rgba(9, 12, 16, 0.64) 56%, rgba(9, 12, 16, 0.82) 100%),
+      url('./assets/turf-banner.jpg');
+    background-size: cover;
+    background-position: center;
+    transform: translate3d(0, calc(var(--parallax-y) * 0.25), 0);
+    will-change: transform;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Subtle emerald-to-gold broadcast top rim */
+  .broadcast-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(16, 185, 129, 0.65),
+      rgba(251, 191, 36, 0.75),
+      transparent
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .broadcast-card {
+    @apply rounded-xl border border-white/10 bg-[#0d121a]/80 shadow-2xl shadow-black/60 backdrop-blur-md;
+  }
+
+  .broadcast-kpi {
+    @apply relative overflow-hidden rounded-xl border border-white/10 bg-[#0e141e]/80 p-4 shadow-lg backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400/40 hover:shadow-emerald-950/60;
+  }
+}
+
+/* Smooth page transition when switching tabs */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Floating emblem & glow pulse for splash screen */
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+/* Metallic shimmer sweep across hero CTAs */
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.shimmer-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmerSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ESPN-style infinite broadcast ticker */
+@keyframes tickerScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: tickerScroll 42s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Subtle dark scrollbar for wide stat matrices */
+::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f15;
+}
+::-webkit-scrollbar-thumb {
+  background: #232c3a;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-float-slow,
+  .animate-ticker,
+  .shimmer-sweep::after {
+    animation: none !important;
+  }
+  .broadcast-hero::before {
+    transform: none !important;
+  }
+}
