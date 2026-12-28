@@ -45,14 +45,22 @@ import { DraftArchiveView } from './components/keepers/DraftArchiveView';
 import { KeeperSubmissionsView } from './components/keepers/KeeperSubmissionsView';
 import { SplashLoginGate } from './components/SplashLoginGate';
 import { BroadcastTicker } from './components/BroadcastTicker';
-import { ClaimFranchiseBanner, FranchiseOption } from './components/ClaimFranchiseBanner';
+import {
+  ClaimFranchiseBanner,
+  CommissionerApprovalsBanner,
+  FranchiseOption,
+} from './components/ClaimFranchiseBanner';
 import {
   applyFranchiseLineage,
   DEFAULT_LINEAGE_CONFIG,
   FranchiseLineageConfig,
 } from './utils/lineage';
 import { supabase } from './lib/supabase';
-import { FranchiseMember, fetchFranchiseMembers } from './lib/franchiseMember';
+import {
+  FranchiseMember,
+  fetchFranchiseMembers,
+  fetchPrivateLeagueData,
+} from './lib/franchiseMember';
 
 type KeepersPageId = 'keepers:tracker' | 'keepers:submissions' | 'keepers:draft-archive';
 type StatsPageId =
@@ -175,18 +183,19 @@ export default function App() {
   const navRef = useRef<HTMLElement>(null);
 
   const [rawSeasons, setRawSeasons] = useState<SeasonDocument[]>(DEMO_SEASONS);
+  const [directoryFranchises, setDirectoryFranchises] = useState<FranchiseOption[]>([]);
   const [lineageConfig, setLineageConfig] =
     useState<FranchiseLineageConfig>(DEFAULT_LINEAGE_CONFIG);
   const [dataSource, setDataSource] = useState<'demo' | 'live'>('demo');
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [manualRookieOverrides, setManualRookieOverrides] = useState<Record<string, boolean>>({});
 
-  // Franchise identity state (email -> franchise_id + commissioner role)
-  const [claimedMembers, setClaimedMembers] = useState<FranchiseMember[]>([]);
+  // Franchise identity state (commissioner-approved email -> franchise_id)
+  const [members, setMembers] = useState<FranchiseMember[]>([]);
   const [myMember, setMyMember] = useState<FranchiseMember | null>(null);
+  const [approvedFranchiseIds, setApprovedFranchiseIds] = useState<string[]>([]);
   const [membersTableMissing, setMembersTableMissing] = useState<boolean>(false);
   const [membersLoaded, setMembersLoaded] = useState<boolean>(false);
-  const [claimBannerDismissed, setClaimBannerDismissed] = useState<boolean>(false);
 
   useEffect(() => {
     let rafId = 0;
@@ -235,14 +244,16 @@ export default function App() {
   const refreshMembers = useCallback(async () => {
     const email = session?.user?.email;
     if (!email) {
-      setClaimedMembers([]);
+      setMembers([]);
       setMyMember(null);
+      setApprovedFranchiseIds([]);
       setMembersLoaded(false);
       return;
     }
     const res = await fetchFranchiseMembers(email);
-    setClaimedMembers(res.members);
+    setMembers(res.members);
     setMyMember(res.myMember);
+    setApprovedFranchiseIds(res.approvedFranchiseIds);
     setMembersTableMissing(res.tableMissing);
     setMembersLoaded(true);
   }, [session?.user?.email]);
@@ -251,40 +262,80 @@ export default function App() {
     refreshMembers();
   }, [refreshMembers]);
 
+  // Load non-sensitive config + directory on startup
   useEffect(() => {
-    const loadStaticData = async () => {
+    const loadStaticConfig = async () => {
       try {
-        const [leagueResp, overridesResp, lineageResp] = await Promise.all([
-          fetch('./data/league-data.json'),
+        const [overridesResp, lineageResp, dirResp] = await Promise.all([
           fetch('./data/rookie-overrides.json'),
           fetch('./data/franchise-lineage.json'),
+          fetch('./data/franchise-directory.json'),
         ]);
-        if (leagueResp.ok) {
-          const payload = await leagueResp.json();
-          if (Array.isArray(payload.seasons) && payload.seasons.length > 0) {
-            setRawSeasons(payload.seasons);
-            setSyncedAt(payload.syncedAt || null);
-            setDataSource('live');
-          }
-        }
         if (overridesResp.ok) {
           const ov = await overridesResp.json();
-          if (ov && typeof ov === 'object') {
-            setManualRookieOverrides(ov);
-          }
+          if (ov && typeof ov === 'object') setManualRookieOverrides(ov);
         }
         if (lineageResp.ok) {
           const lin = await lineageResp.json();
-          if (lin && Array.isArray(lin.merges)) {
-            setLineageConfig(lin);
-          }
+          if (lin && Array.isArray(lin.merges)) setLineageConfig(lin);
+        }
+        if (dirResp.ok) {
+          const dir = await dirResp.json();
+          if (Array.isArray(dir)) setDirectoryFranchises(dir as FranchiseOption[]);
         }
       } catch {
-        // Stay in Demo Mode until public/data/league-data.json is generated
+        // Optional static files
       }
     };
-    loadStaticData();
+    loadStaticConfig();
   }, []);
+
+  const isApprovedMember = Boolean(
+    myMember && (myMember.status === 'approved' || myMember.is_commissioner)
+  );
+
+  // Load league-data.json: prefer private Supabase Storage bucket (approved members),
+  // falling back to local ./data/league-data.json for local dev or before migration
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadLeagueData = async () => {
+      if (session && (isApprovedMember || membersTableMissing)) {
+        const privatePayload = (await fetchPrivateLeagueData()) as {
+          seasons?: SeasonDocument[];
+          syncedAt?: string;
+        } | null;
+        if (!cancelled && privatePayload && Array.isArray(privatePayload.seasons) && privatePayload.seasons.length > 0) {
+          setRawSeasons(privatePayload.seasons);
+          setSyncedAt(privatePayload.syncedAt || null);
+          setDataSource('live');
+          return;
+        }
+      }
+
+      // Fallback to public/data/league-data.json if still present (e.g., local dev)
+      if (session && (isApprovedMember || membersTableMissing)) {
+        try {
+          const resp = await fetch('./data/league-data.json');
+          if (resp.ok) {
+            const payload = await resp.json();
+            if (!cancelled && Array.isArray(payload.seasons) && payload.seasons.length > 0) {
+              setRawSeasons(payload.seasons);
+              setSyncedAt(payload.syncedAt || null);
+              setDataSource('live');
+            }
+          }
+        } catch {
+          // Stay in Demo Mode until private bucket or local JSON is available
+        }
+      }
+    };
+
+    loadLeagueData();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, isApprovedMember, membersTableMissing]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -310,6 +361,9 @@ export default function App() {
   );
 
   const activeFranchises = useMemo<FranchiseOption[]>(() => {
+    if (directoryFranchises.length > 0) {
+      return [...directoryFranchises].sort((a, b) => a.managerName.localeCompare(b.managerName));
+    }
     if (seasons.length === 0) return [];
     const latest = [...seasons].sort((a, b) => b.season - a.season)[0];
     return latest.teams
@@ -319,7 +373,7 @@ export default function App() {
         teamName: t.teamName,
       }))
       .sort((a, b) => a.managerName.localeCompare(b.managerName));
-  }, [seasons]);
+  }, [directoryFranchises, seasons]);
 
   const seasonSpan = useMemo(() => {
     if (seasons.length === 0) return '';
@@ -328,6 +382,9 @@ export default function App() {
   }, [seasons]);
 
   const managerNames = useMemo(() => {
+    if (directoryFranchises.length > 0) {
+      return directoryFranchises.map((f) => f.managerName).sort((a, b) => a.localeCompare(b));
+    }
     const set = new Set<string>();
     for (const s of seasons) {
       for (const t of s.teams) {
@@ -337,7 +394,7 @@ export default function App() {
       }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [seasons]);
+  }, [directoryFranchises, seasons]);
 
   const leagueName = seasons[0]?.leagueName || 'John Galt is a Keeper';
 
@@ -354,6 +411,9 @@ export default function App() {
     }
     setSession(null);
     setMyMember(null);
+    setMembers([]);
+    setRawSeasons(DEMO_SEASONS);
+    setDataSource('demo');
     setOpenMenu(null);
   };
 
@@ -383,8 +443,9 @@ export default function App() {
     session.user.email?.split('@')[0] ||
     'Manager';
 
-  const myFranchiseId = myMember?.franchise_id || null;
-  const isCommissioner = Boolean(myMember?.is_commissioner);
+  const myFranchiseId = isApprovedMember ? myMember?.franchise_id || null : null;
+  const isCommissioner = Boolean(myMember?.is_commissioner && myMember?.status === 'approved');
+  const pendingMembers = isCommissioner ? members.filter((m) => m.status === 'pending') : [];
 
   const isKeepersActive = activeTab.startsWith('keepers:');
   const isStatsActive = activeTab.startsWith('stats:');
@@ -395,13 +456,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const showClaimBanner =
-    Boolean(session.user.email) &&
-    membersLoaded &&
-    !membersTableMissing &&
-    !myMember &&
-    !claimBannerDismissed &&
-    activeFranchises.length > 0;
+  const needsApprovalGate = Boolean(
+    session.user.email && membersLoaded && !membersTableMissing && !isApprovedMember
+  );
 
   return (
     <div className="min-h-screen text-zinc-100">
@@ -432,7 +489,7 @@ export default function App() {
                       dataSource === 'live' ? 'bg-emerald-400' : 'bg-amber-400'
                     }`}
                   />
-                  {dataSource === 'live' ? 'Live Archive' : 'Demo Mode'}
+                  {dataSource === 'live' ? 'Private Archive' : 'Pending / Demo'}
                 </span>
                 {seasonSpan && (
                   <>
@@ -447,174 +504,174 @@ export default function App() {
           </button>
 
           <nav ref={navRef} className="flex flex-wrap items-center gap-1.5">
-            {/* Keepers Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setOpenMenu((cur) => (cur === 'keepers' ? null : 'keepers'))}
-                aria-expanded={openMenu === 'keepers'}
-                aria-haspopup="menu"
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                  isKeepersActive
-                    ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                    : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <ShieldCheck className="h-4 w-4" />
-                Keepers
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                    openMenu === 'keepers' ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+            {!needsApprovalGate && (
+              <>
+                {/* Keepers Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu((cur) => (cur === 'keepers' ? null : 'keepers'))}
+                    aria-expanded={openMenu === 'keepers'}
+                    aria-haspopup="menu"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                      isKeepersActive
+                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Keepers
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                        openMenu === 'keepers' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-              {openMenu === 'keepers' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl sm:left-auto sm:right-0"
-                >
-                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                    Keepers &amp; Drafts
-                  </div>
-                  {KEEPERS_PAGES.map((item) => {
-                    const selected = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        role="menuitem"
-                        onClick={() => selectTab(item.id)}
-                        className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                          selected
-                            ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                            : 'text-zinc-200 hover:bg-white/5'
-                        }`}
-                      >
-                        <span className="mt-0.5 shrink-0">{item.icon}</span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold leading-tight">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-zinc-400">
-                            {item.description}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {openMenu === 'keepers' && (
+                    <div
+                      role="menu"
+                      className="absolute left-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl sm:left-auto sm:right-0"
+                    >
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                        Keepers &amp; Drafts
+                      </div>
+                      {KEEPERS_PAGES.map((item) => {
+                        const selected = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            role="menuitem"
+                            onClick={() => selectTab(item.id)}
+                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                              selected
+                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
+                                : 'text-zinc-200 hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="mt-0.5 shrink-0">{item.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold leading-tight">
+                                {item.label}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-zinc-400">
+                                {item.description}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            {/* Stats Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setOpenMenu((cur) => (cur === 'stats' ? null : 'stats'))}
-                aria-expanded={openMenu === 'stats'}
-                aria-haspopup="menu"
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                  isStatsActive
-                    ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                    : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <BarChart3 className="h-4 w-4" />
-                Stats
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                    openMenu === 'stats' ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+                {/* Stats Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu((cur) => (cur === 'stats' ? null : 'stats'))}
+                    aria-expanded={openMenu === 'stats'}
+                    aria-haspopup="menu"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                      isStatsActive
+                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <BarChart3 className="h-4 w-4" />
+                    Stats
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                        openMenu === 'stats' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-              {openMenu === 'stats' && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-30 mt-2 max-h-[75vh] w-80 overflow-y-auto rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
-                >
-                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                    League Record Book
-                  </div>
-                  {STATS_PAGES.map((item) => {
-                    const selected = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        role="menuitem"
-                        onClick={() => selectTab(item.id)}
-                        className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                          selected
-                            ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                            : 'text-zinc-200 hover:bg-white/5'
-                        }`}
-                      >
-                        <span className="mt-0.5 shrink-0">{item.icon}</span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold leading-tight">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-zinc-400">
-                            {item.description}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {openMenu === 'stats' && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-30 mt-2 max-h-[75vh] w-80 overflow-y-auto rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                    >
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                        League Record Book
+                      </div>
+                      {STATS_PAGES.map((item) => {
+                        const selected = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            role="menuitem"
+                            onClick={() => selectTab(item.id)}
+                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                              selected
+                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
+                                : 'text-zinc-200 hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="mt-0.5 shrink-0">{item.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold leading-tight">
+                                {item.label}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-zinc-400">
+                                {item.description}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <button
-              onClick={() => selectTab('seasons')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                activeTab === 'seasons'
-                  ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                  : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <Calendar className="h-4 w-4" />
-              Season Archive
-            </button>
+                <button
+                  onClick={() => selectTab('seasons')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                    activeTab === 'seasons'
+                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <Calendar className="h-4 w-4" />
+                  Season Archive
+                </button>
 
-            <button
-              onClick={() => selectTab('rules')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                activeTab === 'rules'
-                  ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                  : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <BookOpen className="h-4 w-4" />
-              Rules
-            </button>
+                <button
+                  onClick={() => selectTab('rules')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                    activeTab === 'rules'
+                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Rules
+                </button>
 
-            <button
-              onClick={() => selectTab('sync')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                activeTab === 'sync'
-                  ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                  : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <RefreshCw className="h-4 w-4" />
-              Sync Status
-            </button>
+                <button
+                  onClick={() => selectTab('sync')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                    activeTab === 'sync'
+                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Sync Status
+                </button>
+              </>
+            )}
 
             <div className="ml-1 flex items-center gap-1.5 border-l border-white/10 pl-3">
               <button
                 type="button"
                 onClick={() => {
-                  if (myFranchiseId) {
-                    selectTab('stats:franchise-spotlight');
-                  } else {
-                    setClaimBannerDismissed(false);
-                  }
+                  if (myFranchiseId) selectTab('stats:franchise-spotlight');
                 }}
                 title={
                   myFranchiseId
                     ? `View your Franchise Spotlight (${session.user.email})`
-                    : `Click to link your franchise (${session.user.email})`
+                    : session.user.email || userDisplayName
                 }
                 className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/10 sm:inline-flex"
               >
@@ -641,59 +698,66 @@ export default function App() {
         </div>
       </header>
 
-      <BroadcastTicker seasons={seasons} />
+      {!needsApprovalGate && <BroadcastTicker seasons={seasons} />}
 
       <main key={activeTab} className="animate-page-enter w-full px-4 py-8 sm:px-6 lg:px-10">
-        {showClaimBanner && (
-          <ClaimFranchiseBanner
-            userEmail={session.user.email || ''}
-            franchises={activeFranchises}
-            claimedMembers={claimedMembers}
-            onClaimed={refreshMembers}
-            onDismiss={() => setClaimBannerDismissed(true)}
+        {isCommissioner && pendingMembers.length > 0 && (
+          <CommissionerApprovalsBanner
+            pendingMembers={pendingMembers}
+            onUpdated={refreshMembers}
           />
         )}
 
-        {activeTab === 'keepers:tracker' && (
-          <KeeperTrackerView
-            seasons={seasons}
-            manualRookieOverrides={manualRookieOverrides}
-            onToggleRookieOverride={handleToggleRookieOverride}
-            myFranchiseId={myFranchiseId}
-          />
-        )}
-        {activeTab === 'keepers:submissions' && (
-          <KeeperSubmissionsView
-            seasons={seasons}
-            manualRookieOverrides={manualRookieOverrides}
-            userEmail={session.user.email || ''}
-            userDisplayName={userDisplayName}
-            myFranchiseId={myFranchiseId}
-            isCommissioner={isCommissioner}
-            onRequestClaimTeam={() => {
-              setClaimBannerDismissed(false);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        )}
-        {activeTab === 'keepers:draft-archive' && <DraftArchiveView seasons={seasons} />}
-        {activeTab === 'stats:leaderboard' && <LeaderboardView seasons={seasons} />}
-        {activeTab === 'stats:finish-matrix' && <FinishMatrixView seasons={seasons} />}
-        {activeTab === 'stats:h2h' && <HeadToHeadView seasons={seasons} />}
-        {activeTab === 'stats:charts' && <ChartsView seasons={seasons} />}
-        {activeTab === 'stats:schedule-swap' && <ScheduleSwapView seasons={seasons} />}
-        {activeTab === 'stats:record-book' && <RecordBookView seasons={seasons} />}
-        {activeTab === 'stats:keeper-hof' && <KeeperHallOfFameView seasons={seasons} />}
-        {activeTab === 'stats:luck-lab' && <LuckLabView seasons={seasons} />}
-        {activeTab === 'stats:playoff-vault' && <PlayoffVaultView seasons={seasons} />}
-        {activeTab === 'stats:transactions' && <TransactionLedgerView seasons={seasons} />}
-        {activeTab === 'stats:franchise-spotlight' && (
-          <FranchiseSpotlightView seasons={seasons} myFranchiseId={myFranchiseId} />
-        )}
-        {activeTab === 'seasons' && <SeasonArchiveView seasons={seasons} />}
-        {activeTab === 'rules' && <RulesView />}
-        {activeTab === 'sync' && (
-          <SyncStatusPanel dataSource={dataSource} syncedAt={syncedAt} seasons={seasons} />
+        {needsApprovalGate ? (
+          <div className="mx-auto max-w-3xl py-8">
+            <ClaimFranchiseBanner
+              userEmail={session.user.email || ''}
+              franchises={activeFranchises}
+              approvedFranchiseIds={approvedFranchiseIds}
+              myMember={myMember}
+              onUpdated={refreshMembers}
+            />
+          </div>
+        ) : (
+          <>
+            {activeTab === 'keepers:tracker' && (
+              <KeeperTrackerView
+                seasons={seasons}
+                manualRookieOverrides={manualRookieOverrides}
+                onToggleRookieOverride={handleToggleRookieOverride}
+                myFranchiseId={myFranchiseId}
+              />
+            )}
+            {activeTab === 'keepers:submissions' && (
+              <KeeperSubmissionsView
+                seasons={seasons}
+                manualRookieOverrides={manualRookieOverrides}
+                userEmail={session.user.email || ''}
+                userDisplayName={userDisplayName}
+                myFranchiseId={myFranchiseId}
+                isCommissioner={isCommissioner}
+              />
+            )}
+            {activeTab === 'keepers:draft-archive' && <DraftArchiveView seasons={seasons} />}
+            {activeTab === 'stats:leaderboard' && <LeaderboardView seasons={seasons} />}
+            {activeTab === 'stats:finish-matrix' && <FinishMatrixView seasons={seasons} />}
+            {activeTab === 'stats:h2h' && <HeadToHeadView seasons={seasons} />}
+            {activeTab === 'stats:charts' && <ChartsView seasons={seasons} />}
+            {activeTab === 'stats:schedule-swap' && <ScheduleSwapView seasons={seasons} />}
+            {activeTab === 'stats:record-book' && <RecordBookView seasons={seasons} />}
+            {activeTab === 'stats:keeper-hof' && <KeeperHallOfFameView seasons={seasons} />}
+            {activeTab === 'stats:luck-lab' && <LuckLabView seasons={seasons} />}
+            {activeTab === 'stats:playoff-vault' && <PlayoffVaultView seasons={seasons} />}
+            {activeTab === 'stats:transactions' && <TransactionLedgerView seasons={seasons} />}
+            {activeTab === 'stats:franchise-spotlight' && (
+              <FranchiseSpotlightView seasons={seasons} myFranchiseId={myFranchiseId} />
+            )}
+            {activeTab === 'seasons' && <SeasonArchiveView seasons={seasons} />}
+            {activeTab === 'rules' && <RulesView />}
+            {activeTab === 'sync' && (
+              <SyncStatusPanel dataSource={dataSource} syncedAt={syncedAt} seasons={seasons} />
+            )}
+          </>
         )}
       </main>
     </div>
