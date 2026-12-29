@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Award, Crown, Flame, Skull, Trophy } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { HoloTiltCard } from '../HoloTiltCard';
 
 interface Props {
   seasons: SeasonDocument[];
@@ -125,7 +126,7 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data.champions.map(({ season, champ, runnerUp }, idx) => (
-            <div
+            <HoloTiltCard
               key={season}
               style={{ '--stagger-index': idx } as React.CSSProperties}
               className="animate-card-stagger champ-gold-shimmer rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#101620]/90 to-[#090c10]/95 p-5 shadow-xl shadow-black/60"
@@ -154,7 +155,7 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
                   Runner-up: {runnerUp.managerName}
                 </div>
               )}
-            </div>
+            </HoloTiltCard>
           ))}
         </div>
       </section>

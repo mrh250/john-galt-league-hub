@@ -544,15 +544,18 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
             {loading ? (
               <div className="p-6 text-center text-xs text-zinc-500">Loading submissions...</div>
             ) : (
-              profiles.map((p) => {
+              profiles.map((p, idx) => {
                 const hasSubmitted = submittedFranchiseIds.has(p.franchiseId);
                 const sub = submissions.find((s) => s.franchise_id === p.franchiseId);
                 const isOwn = myFranchiseId === p.franchiseId;
                 const canSeeDetails = Boolean(sub && (revealed || isOwn || isCommissioner));
                 return (
                   <div
-                    key={p.franchiseId}
-                    className={`px-4 py-3 ${isOwn ? 'bg-emerald-500/[0.06]' : ''}`}
+                    key={`${p.franchiseId}-${revealed ? 'open' : 'sealed'}`}
+                    style={{ '--flip-index': idx } as React.CSSProperties}
+                    className={`px-4 py-3 ${isOwn ? 'bg-emerald-500/[0.06]' : ''} ${
+                      revealed && hasSubmitted ? 'animate-draft-flip' : ''
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">

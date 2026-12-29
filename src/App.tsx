@@ -58,6 +58,7 @@ import { LeaguePollsView } from './components/league/LeaguePollsView';
 import { CommissionerBulletinView } from './components/league/CommissionerBulletinView';
 import { SplashLoginGate } from './components/SplashLoginGate';
 import { BroadcastTicker } from './components/BroadcastTicker';
+import { StadiumAtmosphere } from './components/StadiumAtmosphere';
 import {
   ClaimFranchiseBanner,
   CommissionerApprovalsBanner,
@@ -598,6 +599,30 @@ export default function App() {
   const isCommissioner = Boolean(myMember?.is_commissioner && myMember?.status === 'approved');
   const pendingMembers = isCommissioner ? members.filter((m) => m.status === 'pending') : [];
 
+  // Delegated cursor-tracking neon spotlight across .broadcast-kpi & .broadcast-card-lift cards
+  useEffect(() => {
+    let rafId = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = e.target as HTMLElement | null;
+      const card = target?.closest<HTMLElement>('.broadcast-kpi, .broadcast-card-lift');
+      if (!card) return;
+      const clientX = e.clientX;
+      const clientY = e.clientY;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--spot-x', `${Math.round(clientX - rect.left)}px`);
+        card.style.setProperty('--spot-y', `${Math.round(clientY - rect.top)}px`);
+      });
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+    };
+  }, []);
+
   const selectTab = (tab: TabId) => {
     setActiveTab(tab);
     setOpenMenu(null);
@@ -610,7 +635,8 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen text-zinc-100">
+    <div className="relative min-h-screen text-zinc-100">
+      <StadiumAtmosphere />
       <div className="h-[2px] w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500" />
 
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0f15]/95 backdrop-blur-xl">
@@ -853,7 +879,7 @@ export default function App() {
 
       {!needsApprovalGate && <BroadcastTicker seasons={seasons} />}
 
-      <main key={activeTab} className="animate-page-enter w-full px-3 py-5 sm:px-6 sm:py-8 lg:px-10">
+      <main key={activeTab} className="animate-page-enter relative z-10 w-full px-3 py-5 sm:px-6 sm:py-8 lg:px-10">
         {isCommissioner && pendingMembers.length > 0 && (
           <CommissionerApprovalsBanner
             pendingMembers={pendingMembers}

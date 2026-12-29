@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Award, Crown, Flame, TrendingUp, Trophy } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
 import { buildAllTimeSummaries } from '../../utils/statsHelpers';
+import { AnimatedNumber } from '../AnimatedNumber';
 
 interface Props {
   seasons: SeasonDocument[];
@@ -18,6 +19,9 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
     return [...summariesRaw].sort((a, b) => b[sortBy] - a[sortBy] || b.fpm - a.fpm);
   }, [summariesRaw, sortBy]);
 
+  const maxFpm = useMemo(() => Math.max(1, ...summariesRaw.map((s) => s.fpm)), [summariesRaw]);
+  const maxWinPct = useMemo(() => Math.max(0.01, ...summariesRaw.map((s) => s.winPct)), [summariesRaw]);
+
   const highlights = useMemo(() => {
     if (summariesRaw.length === 0) return null;
     const fpmLeader = [...summariesRaw].sort((a, b) => b.fpm - a.fpm)[0];
@@ -33,7 +37,7 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
   const rankBadge = (idx: number) => {
     if (idx === 0) {
       return (
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-400/20 font-mono text-xs font-bold text-amber-300 shadow-sm shadow-amber-500/20">
+        <span className="champ-aura-pulse inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-400/60 bg-amber-400/25 font-mono text-xs font-bold text-amber-200">
           1
         </span>
       );
@@ -111,7 +115,7 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
         {/* Highlight KPI Cards */}
         {highlights && (
           <div className="relative mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="broadcast-kpi border-amber-400/25">
+            <div className="broadcast-kpi champ-gold-shimmer border-amber-400/35">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-300">
                 <span>All-Time FPM Leader</span>
                 <Crown className="h-4 w-4 text-amber-400" />
@@ -121,7 +125,7 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
               </div>
               <div className="mt-1 font-mono text-xs text-zinc-400">
                 <span className="font-bold text-emerald-400">
-                  {highlights.fpmLeader.fpm.toFixed(2)} FPM
+                  <AnimatedNumber value={highlights.fpmLeader.fpm} decimals={2} suffix=" FPM" />
                 </span>{' '}
                 • Avg #{highlights.fpmLeader.avgFinish.toFixed(2)}
               </div>
@@ -228,12 +232,17 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody key={sortBy} className="divide-y divide-white/5">
             {summaries.map((f, idx) => (
               <tr
                 key={f.franchiseId}
-                className={`transition hover:bg-emerald-500/5 ${
-                  idx % 2 === 1 ? 'bg-white/[0.015]' : ''
+                style={{ '--stagger-index': idx } as React.CSSProperties}
+                className={`animate-card-stagger transition hover:bg-emerald-500/10 ${
+                  idx === 0
+                    ? 'bg-amber-400/[0.05]'
+                    : idx % 2 === 1
+                      ? 'bg-white/[0.015]'
+                      : ''
                 }`}
               >
                 <td className="px-4 py-3.5">
@@ -248,9 +257,22 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
                   </div>
                 </td>
                 <td className="px-4 py-3.5 text-right font-mono tabular-nums">
-                  <span className="inline-flex rounded-md bg-emerald-500/10 px-2 py-0.5 text-base font-bold text-emerald-400 ring-1 ring-emerald-500/20">
-                    {f.fpm.toFixed(2)}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="inline-flex rounded-md bg-emerald-500/10 px-2 py-0.5 text-base font-bold text-emerald-400 ring-1 ring-emerald-500/20">
+                      {f.fpm.toFixed(2)}
+                    </span>
+                    <div className="h-1 w-20 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        style={
+                          {
+                            width: `${Math.max(8, Math.round((f.fpm / maxFpm) * 100))}%`,
+                            '--stagger-index': idx,
+                          } as React.CSSProperties
+                        }
+                        className="animate-rank-bar h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400"
+                      />
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3.5 text-right font-mono tabular-nums text-zinc-200">
                   {f.avgFinish.toFixed(2)}
@@ -267,7 +289,20 @@ export const LeaderboardView: React.FC<Props> = ({ seasons }) => {
                   {f.totalTies > 0 ? `-${f.totalTies}` : ''}
                 </td>
                 <td className="px-4 py-3.5 text-right font-mono tabular-nums text-zinc-200">
-                  {(f.winPct * 100).toFixed(1)}%
+                  <div className="flex flex-col items-end gap-1">
+                    <span>{(f.winPct * 100).toFixed(1)}%</span>
+                    <div className="h-1 w-16 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        style={
+                          {
+                            width: `${Math.max(8, Math.round((f.winPct / maxWinPct) * 100))}%`,
+                            '--stagger-index': idx,
+                          } as React.CSSProperties
+                        }
+                        className="animate-rank-bar h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400"
+                      />
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3.5 text-right font-mono tabular-nums text-sky-300">
                   {(f.allPlayWinPct * 100).toFixed(1)}%
