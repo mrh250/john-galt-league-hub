@@ -548,8 +548,30 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090c10] text-sm font-medium text-zinc-400">
-        Loading league session...
+      <div className="min-h-screen bg-[#070a0f] px-4 py-8 sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0c1119]/80 p-4">
+            <div className="flex items-center gap-3">
+              <div className="skeleton-shimmer h-10 w-10 rounded-xl" />
+              <div className="space-y-2">
+                <div className="skeleton-shimmer h-4 w-48 rounded" />
+                <div className="skeleton-shimmer h-3 w-32 rounded" />
+              </div>
+            </div>
+            <div className="hidden gap-2 sm:flex">
+              <div className="skeleton-shimmer h-8 w-20 rounded-lg" />
+              <div className="skeleton-shimmer h-8 w-20 rounded-lg" />
+              <div className="skeleton-shimmer h-8 w-20 rounded-lg" />
+            </div>
+          </div>
+          <div className="skeleton-shimmer h-44 w-full rounded-2xl border border-white/10" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="skeleton-shimmer h-28 rounded-xl border border-white/10" />
+            <div className="skeleton-shimmer h-28 rounded-xl border border-white/10" />
+            <div className="skeleton-shimmer h-28 rounded-xl border border-white/10" />
+            <div className="skeleton-shimmer h-28 rounded-xl border border-white/10" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -661,7 +683,7 @@ export default function App() {
                     {isOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                        className="animate-menu-pop absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
                       >
                         <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                           {group.heading}
@@ -762,7 +784,7 @@ export default function App() {
 
         {/* Mobile & Tablet Slide-Down Drawer */}
         {mobileMenuOpen && !needsApprovalGate && (
-          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl xl:hidden">
+          <div className="animate-drawer-slide max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl xl:hidden">
             <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Award, Crown, Flame, Skull, Trophy } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
+import { AnimatedNumber } from '../AnimatedNumber';
 
 interface Props {
   seasons: SeasonDocument[];
@@ -123,10 +124,11 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {data.champions.map(({ season, champ, runnerUp }) => (
+          {data.champions.map(({ season, champ, runnerUp }, idx) => (
             <div
               key={season}
-              className="relative overflow-hidden rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#101620]/90 to-[#090c10]/95 p-5 shadow-xl shadow-black/60"
+              style={{ '--stagger-index': idx } as React.CSSProperties}
+              className="animate-card-stagger champ-gold-shimmer rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#101620]/90 to-[#090c10]/95 p-5 shadow-xl shadow-black/60"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-extrabold uppercase tracking-widest text-amber-300">
@@ -177,7 +179,7 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
                 {data.topShame[0].manager}
               </div>
               <div className="mt-1 font-mono text-xs text-rose-300">
-                {data.topShame[0].count}× Cellar Dweller ({data.topShame[0].years.join(', ')})
+                <AnimatedNumber value={data.topShame[0].count} />× Cellar Dweller ({data.topShame[0].years.join(', ')})
               </div>
             </div>
           )}
@@ -189,7 +191,7 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
                 All-Time Lowest Week
               </div>
               <div className="mt-2 font-display text-3xl font-extrabold uppercase text-white">
-                {data.lowestWeek.score.toFixed(1)} pts
+                <AnimatedNumber value={data.lowestWeek.score} decimals={1} suffix=" pts" />
               </div>
               <div className="mt-1 text-xs text-zinc-400">
                 {data.lowestWeek.manager} ({data.lowestWeek.season})
@@ -204,7 +206,7 @@ export const TrophyCaseView: React.FC<Props> = ({ seasons }) => {
                 Worst Single-Season Record
               </div>
               <div className="mt-2 font-display text-3xl font-extrabold uppercase text-white">
-                {data.worstSeason.wins}-{data.worstSeason.losses}
+                <AnimatedNumber value={data.worstSeason.wins} />-<AnimatedNumber value={data.worstSeason.losses} />
               </div>
               <div className="mt-1 text-xs text-zinc-400">
                 {data.worstSeason.manager} ({data.worstSeason.season} • {data.worstSeason.pf.toFixed(1)} PF)

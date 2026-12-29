@@ -10,6 +10,8 @@ import {
   Vote,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { fireBroadcastConfetti } from '../../utils/confetti';
+import { AnimatedNumber } from '../AnimatedNumber';
 
 interface Props {
   userEmail: string;
@@ -143,6 +145,7 @@ export const LeaguePollsView: React.FC<Props> = ({
     if (error) {
       setErrorMsg(error.message);
     } else {
+      fireBroadcastConfetti('vote');
       await loadData();
     }
     setVotingPollId(null);
@@ -271,7 +274,18 @@ export const LeaguePollsView: React.FC<Props> = ({
       )}
 
       {loading ? (
-        <div className="broadcast-card p-8 text-center text-sm text-zinc-400">Loading polls...</div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="broadcast-card space-y-4 p-5">
+              <div className="skeleton-shimmer h-5 w-28 rounded-full" />
+              <div className="skeleton-shimmer h-7 w-3/4 rounded" />
+              <div className="space-y-2.5 pt-2">
+                <div className="skeleton-shimmer h-12 w-full rounded-xl" />
+                <div className="skeleton-shimmer h-12 w-full rounded-xl" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : polls.length === 0 ? (
         <div className="broadcast-card p-8 text-center">
           <Vote className="mx-auto h-8 w-8 text-zinc-600" />
@@ -284,13 +298,17 @@ export const LeaguePollsView: React.FC<Props> = ({
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
-          {polls.map((poll) => {
+          {polls.map((poll, pollIdx) => {
             const pollVotes = votes.filter((v) => v.poll_id === poll.id);
             const myVote = pollVotes.find((v) => v.franchise_id === myFranchiseId);
             const totalVotes = pollVotes.length;
 
             return (
-              <div key={poll.id} className="broadcast-card flex flex-col justify-between p-5">
+              <div
+                key={poll.id}
+                style={{ '--stagger-index': pollIdx } as React.CSSProperties}
+                className="animate-card-stagger broadcast-card broadcast-card-lift flex flex-col justify-between p-5"
+              >
                 <div>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -359,7 +377,7 @@ export const LeaguePollsView: React.FC<Props> = ({
                           } disabled:cursor-default`}
                         >
                           <div
-                            className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-500 ${
+                            className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-700 ease-out ${
                               isMine ? 'bg-emerald-500/20' : 'bg-white/[0.05]'
                             }`}
                             style={{ width: `${pct}%` }}
@@ -370,7 +388,7 @@ export const LeaguePollsView: React.FC<Props> = ({
                               <span className="text-sm font-semibold text-white">{opt}</span>
                             </div>
                             <span className="font-mono text-xs font-bold text-amber-300">
-                              {optVotes.length} ({pct}%)
+                              {optVotes.length} (<AnimatedNumber value={pct} suffix="%" />)
                             </span>
                           </div>
                           {optVotes.length > 0 && (

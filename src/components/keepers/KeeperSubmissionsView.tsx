@@ -16,6 +16,7 @@ import {
 import { SeasonDocument } from '../../types/league';
 import { evaluateKeepersClient } from '../../utils/keeperEvaluator';
 import { supabase } from '../../lib/supabase';
+import { fireBroadcastConfetti } from '../../utils/confetti';
 
 interface Props {
   seasons: SeasonDocument[];
@@ -216,6 +217,9 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
       setErrorMsg(error.message);
     } else {
       setRevealed(nextReveal);
+      if (nextReveal) {
+        fireBroadcastConfetti('champion');
+      }
       await loadSubmissions();
     }
     setTogglingSetting(null);
@@ -254,6 +258,7 @@ export const KeeperSubmissionsView: React.FC<Props> = ({
       setErrorMsg(error.message);
     } else {
       setStatusMsg(`Official ${targetSeason} keepers saved for ${activeProfile.managerName}.`);
+      fireBroadcastConfetti('submit');
       await loadSubmissions();
     }
     setSaving(false);

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Flame, Medal, Swords, Trophy } from 'lucide-react';
 import { SeasonDocument } from '../../types/league';
 import { buildAllTimeSummaries } from '../../utils/statsHelpers';
+import { AnimatedNumber } from '../AnimatedNumber';
 
 interface Props {
   seasons: SeasonDocument[];
@@ -183,8 +184,11 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
       ) : matchupStats ? (
         <>
           {/* Boxing Card Banner */}
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="broadcast-card border-emerald-500/30 p-5 text-center">
+          <div
+            key={`${teamA.franchiseId}-${teamB.franchiseId}`}
+            className="grid gap-4 md:grid-cols-3"
+          >
+            <div className="animate-slam-left broadcast-card broadcast-card-lift border-emerald-500/30 p-5 text-center">
               <div className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
                 Corner A
               </div>
@@ -199,18 +203,33 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
               </div>
             </div>
 
-            <div className="broadcast-card flex flex-col items-center justify-center border-amber-400/35 bg-gradient-to-b from-amber-500/10 to-[#0d121a]/90 p-5 text-center">
+            <div className="animate-slam-center broadcast-card flex flex-col items-center justify-center border-amber-400/35 bg-gradient-to-b from-amber-500/10 to-[#0d121a]/90 p-5 text-center">
               <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
                 All-Time Series ({matchupStats.totalGames} Games)
               </div>
               <div className="mt-2 font-mono text-4xl font-extrabold tracking-tight text-white">
-                <span className="text-emerald-400">{matchupStats.winsA}</span>
+                <AnimatedNumber value={matchupStats.winsA} className="text-emerald-400" />
                 <span className="mx-2 text-zinc-600">-</span>
-                <span className="text-sky-400">{matchupStats.winsB}</span>
+                <AnimatedNumber value={matchupStats.winsB} className="text-sky-400" />
                 {matchupStats.ties > 0 && (
                   <span className="ml-2 text-lg text-zinc-400">({matchupStats.ties}T)</span>
                 )}
               </div>
+              {matchupStats.winsA + matchupStats.winsB > 0 && (
+                <div className="mt-3 h-2 w-full max-w-[220px] overflow-hidden rounded-full bg-zinc-800/90 ring-1 ring-white/10">
+                  <div className="flex h-full w-full">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-700 ease-out"
+                      style={{
+                        width: `${Math.round(
+                          (matchupStats.winsA / (matchupStats.winsA + matchupStats.winsB)) * 100
+                        )}%`,
+                      }}
+                    />
+                    <div className="h-full flex-1 bg-gradient-to-r from-sky-500 to-sky-400 transition-all duration-700 ease-out" />
+                  </div>
+                </div>
+              )}
               {matchupStats.streakOwner && (
                 <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-amber-300">
                   <Flame className="h-3.5 w-3.5" />
@@ -220,7 +239,7 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
               )}
             </div>
 
-            <div className="broadcast-card border-sky-500/30 p-5 text-center">
+            <div className="animate-slam-right broadcast-card broadcast-card-lift border-sky-500/30 p-5 text-center">
               <div className="text-[11px] font-bold uppercase tracking-widest text-sky-400">
                 Corner B
               </div>
@@ -243,7 +262,7 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
                 <Trophy className="h-3.5 w-3.5 text-amber-400" /> Playoff Meetings
               </div>
               <div className="mt-2 font-mono text-2xl font-extrabold text-white">
-                {matchupStats.playoffA} - {matchupStats.playoffB}
+                <AnimatedNumber value={matchupStats.playoffA} /> - <AnimatedNumber value={matchupStats.playoffB} />
               </div>
               <div className="mt-1 text-xs text-zinc-500">
                 {teamA.managerName} vs {teamB.managerName}
@@ -267,7 +286,7 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
                 {teamA.managerName}&apos;s Biggest Blowout
               </div>
               <div className="mt-2 font-mono text-2xl font-extrabold text-white">
-                {matchupStats.biggestA ? `+${matchupStats.biggestA.margin.toFixed(1)}` : '—'}
+                {matchupStats.biggestA ? <AnimatedNumber value={matchupStats.biggestA.margin} decimals={1} prefix="+" /> : '—'}
               </div>
               <div className="mt-1 text-xs text-zinc-500">
                 {matchupStats.biggestA
@@ -281,7 +300,7 @@ export const TaleOfTheTapeView: React.FC<Props> = ({ seasons, myFranchiseId }) =
                 {teamB.managerName}&apos;s Biggest Blowout
               </div>
               <div className="mt-2 font-mono text-2xl font-extrabold text-white">
-                {matchupStats.biggestB ? `+${matchupStats.biggestB.margin.toFixed(1)}` : '—'}
+                {matchupStats.biggestB ? <AnimatedNumber value={matchupStats.biggestB.margin} decimals={1} prefix="+" /> : '—'}
               </div>
               <div className="mt-1 text-xs text-zinc-500">
                 {matchupStats.biggestB
