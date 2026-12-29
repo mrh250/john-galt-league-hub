@@ -30,7 +30,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'elo',
     question: 'Why does Elo regress 25% toward 1500 every offseason?',
     answer:
-      'Even in a keeper league, rosters turn over heavily through the draft and free agency. Regressing 25% toward the 1500 average (New Elo = 0.75 × End Elo + 0.25 × 1500) preserves dynasty momentum while preventing an old dominant run from permanently locking a team at the top.',
+      'Even in a keeper league, rosters turn over heavily through the draft and free agency. Regressing 25% toward the 1500 average preserves dynasty momentum while preventing an old dominant run from permanently locking a team at the top.',
   },
   {
     id: 'elo-peak',
@@ -83,6 +83,34 @@ const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
+/** Clean textbook-style stacked math fraction */
+const Frac: React.FC<{ num: React.ReactNode; den: React.ReactNode; small?: boolean }> = ({
+  num,
+  den,
+  small = false,
+}) => (
+  <span
+    className={`inline-flex flex-col items-center align-middle leading-none ${
+      small ? 'mx-0.5 text-[0.78em]' : 'mx-1'
+    }`}
+  >
+    <span className="border-b border-current px-1 pb-0.5">{num}</span>
+    <span className="px-1 pt-0.5">{den}</span>
+  </span>
+);
+
+/** Italicized mathematical variable with optional subscript */
+const Var: React.FC<{ sym: string; sub?: string; className?: string }> = ({
+  sym,
+  sub,
+  className = '',
+}) => (
+  <span className={`font-serif italic ${className}`}>
+    {sym}
+    {sub && <sub className="ml-[1px] not-italic text-[0.68em] opacity-85">{sub}</sub>}
+  </span>
+);
+
 export const FaqView: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>('elo-why');
 
@@ -130,13 +158,79 @@ export const FaqView: React.FC = () => {
               every non-consolation matchup:
             </p>
 
-            <div className="rounded-xl border border-white/10 bg-[#090c10]/85 p-3.5 font-mono text-xs leading-relaxed text-emerald-300">
-              <div>Expected Win Prob: E_A = 1 / (1 + 10^((R_B - R_A) / 400))</div>
-              <div className="mt-1 text-amber-300">
-                Rating Update: R_new = R_old + K × M × (Actual - E_A)
+            {/* Typeset Equation Block */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#090c10]/90 p-4 font-serif text-base text-zinc-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                  Expected Win Prob.
+                </span>
+                <div className="flex items-center text-emerald-300">
+                  <Var sym="E" sub="A" />
+                  <span className="mx-2">=</span>
+                  <Frac
+                    num="1"
+                    den={
+                      <span className="inline-flex items-baseline">
+                        <span>1 + 10</span>
+                        <sup className="ml-0.5 text-[0.75em]">
+                          (<Var sym="R" sub="B" /> − <Var sym="R" sub="A" />) / 400
+                        </sup>
+                      </span>
+                    }
+                  />
+                </div>
               </div>
-              <div className="mt-1 text-sky-300">
-                Offseason Reversion: R_next = 0.75 × R_end + 0.25 × 1500
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                  Weekly Update
+                </span>
+                <div className="flex items-center text-amber-300">
+                  <Var sym="R" sub="new" />
+                  <span className="mx-2">=</span>
+                  <Var sym="R" sub="old" />
+                  <span className="mx-1.5">+</span>
+                  <Var sym="K" />
+                  <span className="mx-1">·</span>
+                  <Var sym="M" />
+                  <span className="mx-1">·</span>
+                  <span>
+                    (<Var sym="S" sub="A" /> − <Var sym="E" sub="A" />)
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                  Margin Multiplier
+                </span>
+                <div className="flex items-center text-zinc-200">
+                  <Var sym="M" />
+                  <span className="mx-2">=</span>
+                  <Frac
+                    num={
+                      <span>
+                        ln(|Score<sub>A</sub> − Score<sub>B</sub>| + 1)
+                      </span>
+                    }
+                    den="3"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                  Offseason Reversion
+                </span>
+                <div className="flex items-center text-sky-300">
+                  <Var sym="R" sub="next" />
+                  <span className="mx-2">=</span>
+                  <span>0.75</span>
+                  <span className="mx-1">·</span>
+                  <Var sym="R" sub="end" />
+                  <span className="mx-1.5">+</span>
+                  <span>0.25 · 1500</span>
+                </div>
               </div>
             </div>
 
@@ -147,10 +241,11 @@ export const FaqView: React.FC = () => {
                 <span className="font-mono text-amber-300">K = 36</span> in the playoffs.
               </li>
               <li>
-                <strong className="text-white">Margin of Victory (M):</strong>{' '}
-                <span className="font-mono text-zinc-200">ln(|ScoreA - ScoreB| + 1) / 3</span>{' '}
-                (clamped 0.65× to 2.20×) so blowouts count more without letting one fluke week break
-                the scale.
+                <strong className="text-white">Dampened Blowouts:</strong>{' '}
+                <Var sym="M" className="text-zinc-200" /> is clamped between{' '}
+                <span className="font-mono text-zinc-200">0.65×</span> and{' '}
+                <span className="font-mono text-zinc-200">2.20×</span> so big wins matter without
+                letting one fluke week break the scale.
               </li>
               <li>
                 <strong className="text-white">Reading the scale:</strong> 1500 is league average,
@@ -179,14 +274,44 @@ export const FaqView: React.FC = () => {
           <div className="mt-4 space-y-3 text-sm text-zinc-300">
             <p>
               FPI combines four complementary pillars on a unified{' '}
-              <span className="font-mono font-bold text-emerald-300">0–100</span> scale (and you can
-              customize the weights live on the <strong>Power Index &amp; Elo Lab</strong> page):
+              <span className="font-mono font-bold text-emerald-300">0–100</span> scale (customizable
+              live via sliders on the <strong>Power Index &amp; Elo Lab</strong> page):
             </p>
+
+            {/* Master FPI Equation Box */}
+            <div className="rounded-xl border border-white/10 bg-[#090c10]/90 p-4 text-center font-serif text-base text-zinc-100">
+              <div className="flex flex-wrap items-center justify-center gap-1 leading-relaxed">
+                <span className="font-semibold text-white">
+                  FPI<sub className="text-[0.68em]">i</sub>
+                </span>
+                <span className="mx-1">=</span>
+                <span className="text-emerald-300">
+                  0.40·AP<sub className="text-[0.68em]">i</sub>
+                </span>
+                <span>+</span>
+                <span className="text-sky-300">
+                  0.25·Φ(<span className="overline">Z</span>
+                  <sub className="text-[0.68em]">i</sub>)
+                </span>
+                <span>+</span>
+                <span className="text-violet-300">
+                  0.20·Fin<sub className="text-[0.68em]">i</sub>
+                </span>
+                <span>+</span>
+                <span className="text-amber-300">
+                  0.15·HW<sub className="text-[0.68em]">i</sub>
+                </span>
+              </div>
+              <div className="mt-2 font-sans text-[10px] uppercase tracking-wider text-zinc-500">
+                Each pillar is scaled to 0–100; optional recency decay applies λ = 0.85
+                <sup>Y_now − y</sup> per season
+              </div>
+            </div>
 
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
                 <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
-                  <span>All-Play Win %</span>
+                  <span>All-Play Win % (AP)</span>
                   <span className="font-mono">40%</span>
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-400">
@@ -196,28 +321,30 @@ export const FaqView: React.FC = () => {
 
               <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-3">
                 <div className="flex items-center justify-between text-xs font-bold text-sky-300">
-                  <span>Weekly Z-Score</span>
+                  <span>Weekly Z-Score Φ(Z̄)</span>
                   <span className="font-mono">25%</span>
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-400">
-                  Era-adjusted scoring dominance (standard deviations above weekly league mean).
+                  Normal-CDF percentile of your era-adjusted weekly scoring dominance.
                 </p>
               </div>
 
               <div className="rounded-xl border border-violet-500/25 bg-violet-500/[0.06] p-3">
                 <div className="flex items-center justify-between text-xs font-bold text-violet-300">
-                  <span>Normalized Finish</span>
+                  <span>Normalized Finish (Fin)</span>
                   <span className="font-mono">20%</span>
                 </div>
-                <p className="mt-1 text-[11px] text-zinc-400">
-                  (N − Rank) / (N − 1). Always 100 for 1st and 0 for last, regardless of league
-                  size.
-                </p>
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-300">
+                  <span className="font-serif text-violet-200">
+                    <Frac num={<span>N − Rank</span>} den={<span>N − 1</span>} small />
+                  </span>
+                  <span className="text-zinc-400">— 100 for 1st, 0 for last.</span>
+                </div>
               </div>
 
               <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3">
                 <div className="flex items-center justify-between text-xs font-bold text-amber-300">
-                  <span>Titles &amp; Hardware</span>
+                  <span>Titles &amp; Hardware (HW)</span>
                   <span className="font-mono">15%</span>
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-400">
@@ -230,15 +357,31 @@ export const FaqView: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Metric Glossary Strip */}
+      {/* Quick Metric Glossary Strip with Typeset Equations */}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="broadcast-kpi">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
             <Activity className="h-3.5 w-3.5" /> Weekly Z-Score (σ)
           </div>
-          <p className="mt-1.5 text-xs text-zinc-400">
-            <span className="font-mono text-zinc-200">(Your Pts − Week Avg) / Week StdDev</span>.
-            Normalizes high-scoring and low-scoring eras onto one fair ruler.
+          <div className="mt-2.5 flex items-center justify-center rounded-lg border border-white/10 bg-[#090c10]/80 py-2 font-serif text-sm text-emerald-200">
+            <Var sym="Z" sub="i,w" />
+            <span className="mx-1.5">=</span>
+            <Frac
+              num={
+                <span>
+                  Score<sub>i,w</sub> − μ<sub>w</sub>
+                </span>
+              }
+              den={
+                <span>
+                  σ<sub>w</sub>
+                </span>
+              }
+              small
+            />
+          </div>
+          <p className="mt-2 text-xs text-zinc-400">
+            Standardizes every weekly score against that week&apos;s league mean and spread.
           </p>
         </div>
 
@@ -246,9 +389,14 @@ export const FaqView: React.FC = () => {
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-300">
             <Award className="h-3.5 w-3.5" /> Legacy FPM
           </div>
-          <p className="mt-1.5 text-xs text-zinc-400">
-            <span className="font-mono text-zinc-200">Avg(NumTeams − Rank + 1)</span>. Simple
-            historical standings score kept on the Leaderboard for reference.
+          <div className="mt-2.5 flex items-center justify-center rounded-lg border border-white/10 bg-[#090c10]/80 py-2.5 font-serif text-sm text-amber-200">
+            <span>
+              FPM = Avg(
+              <Var sym="N" /> − Rank + 1)
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-zinc-400">
+            Simple historical finish-points average kept on the Leaderboard for reference.
           </p>
         </div>
 
@@ -256,9 +404,13 @@ export const FaqView: React.FC = () => {
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-sky-300">
             <Scale className="h-3.5 w-3.5" /> Net Luck
           </div>
-          <p className="mt-1.5 text-xs text-zinc-400">
-            <span className="font-mono text-zinc-200">Actual Wins − Expected All-Play Wins</span>.
-            Measures how many games your schedule gifted (or stole from) you.
+          <div className="mt-2.5 flex items-center justify-center rounded-lg border border-white/10 bg-[#090c10]/80 py-2.5 font-serif text-sm text-sky-200">
+            <span>
+              Luck = <Var sym="W" sub="actual" /> − <Var sym="W" sub="expected" />
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-zinc-400">
+            Actual wins minus Expected All-Play wins—games your schedule gifted or stole.
           </p>
         </div>
       </div>
