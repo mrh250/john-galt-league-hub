@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Crown,
   Download,
   Eye,
   EyeOff,
@@ -48,7 +47,6 @@ export const KeeperTrackerView: React.FC<Props> = ({
   );
 
   const [viewMode, setViewMode] = useState<'grid' | 'cards'>('grid');
-  const [selectedVeteran, setSelectedVeteran] = useState<Record<string, string>>({});
   const [selectedRookies, setSelectedRookies] = useState<Record<string, string[]>>({});
   const [showRookieAudit, setShowRookieAudit] = useState(false);
   const [showAllForfeited, setShowAllForfeited] = useState(false);
@@ -92,7 +90,6 @@ export const KeeperTrackerView: React.FC<Props> = ({
   }, [seasons]);
 
   const totalEligibleRookies = profiles.reduce((sum, p) => sum + p.rookieRights.length, 0);
-  const totalSelectedVets = Object.values(selectedVeteran).filter(Boolean).length;
 
   return (
     <div className="space-y-6">
@@ -103,7 +100,7 @@ export const KeeperTrackerView: React.FC<Props> = ({
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             <strong className="text-emerald-300">Round 2 (VET)</strong> is reserved for 1 veteran
-            from the final {latestSeasonYear} roster.{' '}
+            from the final {latestSeasonYear} roster (declared in the Keeper Submission Portal).{' '}
             <strong className="text-sky-300">Rookie Keeper Rights</strong> stay locked in their
             original drafted round as long as the player was never traded or dropped.
           </p>
@@ -222,13 +219,13 @@ export const KeeperTrackerView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* VIEW 1: League-Wide Round-by-Round Keeper Grid (mirrors "keepers for 26" sheet) */}
+      {/* VIEW 1: League-Wide Round-by-Round Keeper Grid */}
       {viewMode === 'grid' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Veteran Keeper (Rd 2)
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Round 2 (VET Slot)
               </span>
               <span className="inline-flex items-center gap-1.5 text-sky-300">
                 <span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> Multi-Year Rookie Keeper
@@ -238,12 +235,8 @@ export const KeeperTrackerView: React.FC<Props> = ({
               </span>
             </div>
             <div className="font-mono text-slate-400">
-              {totalEligibleRookies} Eligible Rookie Rights • {totalSelectedVets} Vets Locked •{' '}
-              {(
-                (totalEligibleRookies + totalSelectedVets) /
-                Math.max(1, profiles.length)
-              ).toFixed(1)}{' '}
-              Avg / Owner
+              {totalEligibleRookies} Eligible Rookie Rights •{' '}
+              {(totalEligibleRookies / Math.max(1, profiles.length)).toFixed(1)} Avg / Owner
             </div>
           </div>
 
@@ -254,17 +247,27 @@ export const KeeperTrackerView: React.FC<Props> = ({
                   <th className="sticky left-0 z-10 w-16 bg-slate-900 px-3 py-3 text-center font-mono uppercase text-slate-400">
                     Rd
                   </th>
-                  {profiles.map((prof) => (
-                    <th
-                      key={prof.franchiseId}
-                      className="min-w-[145px] px-2.5 py-3 text-left align-bottom"
-                    >
-                      <div className="font-bold text-white">{prof.managerName}</div>
-                      <div className="truncate text-[11px] font-normal text-slate-400">
-                        {prof.teamName}
-                      </div>
-                    </th>
-                  ))}
+                  {profiles.map((prof) => {
+                    const isMine = Boolean(myFranchiseId && prof.franchiseId === myFranchiseId);
+                    return (
+                      <th
+                        key={prof.franchiseId}
+                        className="min-w-[145px] px-2.5 py-3 text-left align-bottom"
+                      >
+                        <div className="flex items-center gap-1.5 font-bold text-white">
+                          <span>{prof.managerName}</span>
+                          {isMine && (
+                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                              You
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[11px] font-normal text-slate-400">
+                          {prof.teamName}
+                        </div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
@@ -273,7 +276,7 @@ export const KeeperTrackerView: React.FC<Props> = ({
                   return (
                     <tr
                       key={round}
-                      className={isVetRow ? 'bg-emerald-950/25' : 'hover:bg-slate-800/25'}
+                      className={isVetRow ? 'bg-emerald-950/20' : 'hover:bg-slate-800/25'}
                     >
                       <td
                         className={`sticky left-0 z-10 px-3 py-2 text-center font-mono font-bold ${
@@ -286,31 +289,6 @@ export const KeeperTrackerView: React.FC<Props> = ({
                       </td>
 
                       {profiles.map((prof) => {
-                        if (isVetRow) {
-                          const vetId = selectedVeteran[prof.franchiseId] || '';
-                          return (
-                            <td key={prof.franchiseId} className="px-2 py-2 align-top">
-                              <select
-                                value={vetId}
-                                onChange={(e) =>
-                                  setSelectedVeteran((prev) => ({
-                                    ...prev,
-                                    [prof.franchiseId]: e.target.value,
-                                  }))
-                                }
-                                className="w-full rounded-md border border-emerald-500/40 bg-slate-950 px-2 py-1.5 text-[11px] text-emerald-200 focus:border-emerald-400 focus:outline-none"
-                              >
-                                <option value="">— Select Vet —</option>
-                                {prof.veteranCandidates.map((v) => (
-                                  <option key={v.playerId} value={v.playerId}>
-                                    {v.playerName} ({v.position})
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                          );
-                        }
-
                         const rookiesInRound = prof.rookieRights.filter(
                           (r) => r.draftedRound === round
                         );
@@ -318,7 +296,13 @@ export const KeeperTrackerView: React.FC<Props> = ({
                         return (
                           <td key={prof.franchiseId} className="px-2 py-1.5 align-top">
                             {rookiesInRound.length === 0 ? (
-                              <span className="text-slate-700">·</span>
+                              <span
+                                className={
+                                  isVetRow ? 'text-[10px] font-medium text-emerald-400/50' : 'text-slate-700'
+                                }
+                              >
+                                {isVetRow ? 'Rd 2 Vet Slot' : '·'}
+                              </span>
                             ) : (
                               <div className="space-y-1">
                                 {rookiesInRound.map((r) => {
@@ -333,7 +317,7 @@ export const KeeperTrackerView: React.FC<Props> = ({
                                           : 'border-sky-500/35 bg-sky-500/15 text-sky-200'
                                       }`}
                                     >
-                                      <div className="font-semibold text-white truncate">
+                                      <div className="truncate font-semibold text-white">
                                         {r.playerName}
                                       </div>
                                       <div className="text-[10px] opacity-80">
@@ -357,18 +341,14 @@ export const KeeperTrackerView: React.FC<Props> = ({
                   <td className="sticky left-0 z-10 bg-slate-900 px-3 py-2.5 text-center font-mono text-[11px] uppercase text-slate-400">
                     Total
                   </td>
-                  {profiles.map((prof) => {
-                    const vetCount = selectedVeteran[prof.franchiseId] ? 1 : 0;
-                    const total = prof.rookieRights.length + vetCount;
-                    return (
-                      <td key={prof.franchiseId} className="px-2.5 py-2.5 font-mono text-xs">
-                        <span className="text-emerald-400 font-bold">{total}</span>
-                        <span className="ml-1 text-[10px] font-normal text-slate-400">
-                          ({prof.rookieRights.length}R + {vetCount}V)
-                        </span>
-                      </td>
-                    );
-                  })}
+                  {profiles.map((prof) => (
+                    <td key={prof.franchiseId} className="px-2.5 py-2.5 font-mono text-xs">
+                      <span className="font-bold text-emerald-400">{prof.rookieRights.length}</span>
+                      <span className="ml-1 text-[10px] font-normal text-slate-400">
+                        Rookie {prof.rookieRights.length === 1 ? 'Right' : 'Rights'}
+                      </span>
+                    </td>
+                  ))}
                 </tr>
               </tbody>
             </table>
@@ -380,16 +360,12 @@ export const KeeperTrackerView: React.FC<Props> = ({
       {viewMode === 'cards' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {profiles.map((prof) => {
-            const vetId = selectedVeteran[prof.franchiseId] || '';
+            const isMine = Boolean(myFranchiseId && prof.franchiseId === myFranchiseId);
             const keptRookieIds = selectedRookies[prof.franchiseId] || [];
             const isForfeitedVisible =
               showAllForfeited || Boolean(expandedForfeited[prof.franchiseId]);
 
             const roundUsage = new Map<number, string[]>();
-            if (vetId) {
-              const vet = prof.veteranCandidates.find((v) => v.playerId === vetId);
-              if (vet) roundUsage.set(2, [`${vet.playerName} (Vet)`]);
-            }
             for (const rId of keptRookieIds) {
               const rk = prof.rookieRights.find((r) => r.playerId === rId);
               if (rk) {
@@ -405,11 +381,22 @@ export const KeeperTrackerView: React.FC<Props> = ({
             return (
               <div
                 key={prof.franchiseId}
-                className="rounded-xl border border-slate-800 bg-slate-900/75 p-5 shadow-sm"
+                className={`rounded-xl border p-5 shadow-sm ${
+                  isMine
+                    ? 'border-emerald-500/40 bg-emerald-950/15'
+                    : 'border-slate-800 bg-slate-900/75'
+                }`}
               >
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div>
-                    <h3 className="text-lg font-bold text-white">{prof.teamName}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-bold text-white">{prof.teamName}</h3>
+                      {isMine && (
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                          Your Team
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-400">
                       {prof.managerName} • Target Draft: {prof.targetSeason}
                     </p>
@@ -432,29 +419,6 @@ export const KeeperTrackerView: React.FC<Props> = ({
                 )}
 
                 <div className="mt-4">
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                    <Crown className="h-3.5 w-3.5" /> Veteran Keeper (Round 2 • Final Roster)
-                  </label>
-                  <select
-                    value={vetId}
-                    onChange={(e) =>
-                      setSelectedVeteran((prev) => ({
-                        ...prev,
-                        [prof.franchiseId]: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value="">-- Select 1 Veteran Keeper (Costs Round 2) --</option>
-                    {prof.veteranCandidates.map((v) => (
-                      <option key={v.playerId} value={v.playerId}>
-                        {v.playerName} ({v.position} - {v.nflTeam}) — Rd 2
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="mt-5">
                   <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-sky-400">
                     <ShieldCheck className="h-3.5 w-3.5" /> Eligible Rookie Keeper Rights
                   </div>
