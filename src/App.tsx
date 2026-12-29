@@ -14,6 +14,7 @@ import {
   LineChart,
   LogOut,
   Medal,
+  Menu,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -23,6 +24,7 @@ import {
   Trophy,
   User,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { SeasonDocument } from './types/league';
 import { DEMO_SEASONS } from './data/demoData';
@@ -180,6 +182,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('keepers:tracker');
   const [openMenu, setOpenMenu] = useState<'keepers' | 'stats' | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const navRef = useRef<HTMLElement>(null);
 
   const [rawSeasons, setRawSeasons] = useState<SeasonDocument[]>(DEMO_SEASONS);
@@ -294,8 +297,6 @@ export default function App() {
     myMember && (myMember.status === 'approved' || myMember.is_commissioner)
   );
 
-  // Load league-data.json: prefer private Supabase Storage bucket (approved members),
-  // falling back to local ./data/league-data.json for local dev or before migration
   useEffect(() => {
     let cancelled = false;
 
@@ -305,7 +306,12 @@ export default function App() {
           seasons?: SeasonDocument[];
           syncedAt?: string;
         } | null;
-        if (!cancelled && privatePayload && Array.isArray(privatePayload.seasons) && privatePayload.seasons.length > 0) {
+        if (
+          !cancelled &&
+          privatePayload &&
+          Array.isArray(privatePayload.seasons) &&
+          privatePayload.seasons.length > 0
+        ) {
           setRawSeasons(privatePayload.seasons);
           setSyncedAt(privatePayload.syncedAt || null);
           setDataSource('live');
@@ -313,7 +319,6 @@ export default function App() {
         }
       }
 
-      // Fallback to public/data/league-data.json if still present (e.g., local dev)
       if (session && (isApprovedMember || membersTableMissing)) {
         try {
           const resp = await fetch('./data/league-data.json');
@@ -345,7 +350,10 @@ export default function App() {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
@@ -415,6 +423,7 @@ export default function App() {
     setRawSeasons(DEMO_SEASONS);
     setDataSource('demo');
     setOpenMenu(null);
+    setMobileMenuOpen(false);
   };
 
   if (authLoading) {
@@ -453,6 +462,7 @@ export default function App() {
   const selectTab = (tab: TabId) => {
     setActiveTab(tab);
     setOpenMenu(null);
+    setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -464,26 +474,26 @@ export default function App() {
     <div className="min-h-screen text-zinc-100">
       <div className="h-[2px] w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500" />
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0f15]/90 backdrop-blur-xl">
-        <div className="flex w-full flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0f15]/95 backdrop-blur-xl">
+        <div className="flex w-full items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-10">
           <button
             type="button"
             onClick={() => selectTab('stats:leaderboard')}
-            className="group flex items-center gap-3.5 text-left"
+            className="group flex min-w-0 items-center gap-2.5 text-left sm:gap-3.5"
           >
-            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-amber-400/40 bg-[#12161c] shadow-lg shadow-emerald-950/50 transition group-hover:scale-105 group-hover:border-amber-300/70">
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/40 bg-[#12161c] shadow-lg shadow-emerald-950/50 transition group-hover:scale-105 group-hover:border-amber-300/70 sm:h-11 sm:w-11">
               <img
                 src="./league-crest.png"
                 alt="League Crest"
                 className="h-full w-full object-cover"
               />
             </div>
-            <div>
-              <h1 className="font-display text-2xl font-extrabold uppercase leading-none tracking-wide text-white">
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-xl font-extrabold uppercase leading-none tracking-wide text-white sm:text-2xl">
                 {leagueName}
               </h1>
-              <div className="mt-1 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400 sm:gap-2 sm:text-[11px]">
+                <span className="inline-flex items-center gap-1">
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       dataSource === 'live' ? 'bg-emerald-400' : 'bg-amber-400'
@@ -497,13 +507,14 @@ export default function App() {
                     <span className="font-mono text-amber-300/90">{seasonSpan}</span>
                   </>
                 )}
-                <span className="text-zinc-600">•</span>
-                <span>{seasons.length} Seasons</span>
+                <span className="hidden text-zinc-600 sm:inline">•</span>
+                <span className="hidden sm:inline">{seasons.length} Seasons</span>
               </div>
             </div>
           </button>
 
-          <nav ref={navRef} className="flex flex-wrap items-center gap-1.5">
+          {/* Desktop Navigation (lg+) */}
+          <nav ref={navRef} className="hidden items-center gap-1.5 lg:flex">
             {!needsApprovalGate && (
               <>
                 {/* Keepers Dropdown */}
@@ -531,7 +542,7 @@ export default function App() {
                   {openMenu === 'keepers' && (
                     <div
                       role="menu"
-                      className="absolute left-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl sm:left-auto sm:right-0"
+                      className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
                     >
                       <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                         Keepers &amp; Drafts
@@ -673,7 +684,7 @@ export default function App() {
                     ? `View your Franchise Spotlight (${session.user.email})`
                     : session.user.email || userDisplayName
                 }
-                className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/10 sm:inline-flex"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/10"
               >
                 <User className="h-3.5 w-3.5 text-emerald-400" />
                 <span>{userDisplayName}</span>
@@ -691,16 +702,178 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-300"
               >
                 <LogOut className="h-4 w-4" />
-                <span className="hidden md:inline">Sign Out</span>
+                <span>Sign Out</span>
               </button>
             </div>
           </nav>
+
+          {/* Mobile Menu Button (< lg) */}
+          <div className="flex items-center gap-2 lg:hidden">
+            {needsApprovalGate ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-300"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label="Toggle navigation menu"
+                aria-expanded={mobileMenuOpen}
+                className="relative inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-white/10"
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                <span>{mobileMenuOpen ? 'Close' : 'Menu'}</span>
+                {pendingMembers.length > 0 && !mobileMenuOpen && (
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Mobile Slide-Down Drawer */}
+        {mobileMenuOpen && !needsApprovalGate && (
+          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl lg:hidden">
+            {/* Account Card */}
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (myFranchiseId) selectTab('stats:franchise-spotlight');
+                }}
+                className="flex min-w-0 items-center gap-2 text-left"
+              >
+                <User className="h-4 w-4 shrink-0 text-emerald-400" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 truncate text-sm font-semibold text-white">
+                    <span>{userDisplayName}</span>
+                    {isCommissioner && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
+                        <Crown className="h-2.5 w-2.5" />
+                        Commish
+                      </span>
+                    )}
+                  </div>
+                  <div className="truncate text-[11px] text-zinc-400">
+                    {myFranchiseId ? 'Tap to view your Franchise Spotlight' : session.user.email}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
+
+            {/* Keepers & Drafts */}
+            <div className="mb-4">
+              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                Keepers &amp; Drafts
+              </div>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {KEEPERS_PAGES.map((item) => {
+                  const selected = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectTab(item.id)}
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                        selected
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
+                          : 'text-zinc-200 hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="shrink-0">{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Stats & Record Book */}
+            <div className="mb-4">
+              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                Stats &amp; Record Book
+              </div>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {STATS_PAGES.map((item) => {
+                  const selected = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectTab(item.id)}
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                        selected
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
+                          : 'text-zinc-200 hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="shrink-0">{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* League Tools */}
+            <div>
+              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                League
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  onClick={() => selectTab('seasons')}
+                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
+                    activeTab === 'seasons'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
+                  }`}
+                >
+                  <Calendar className="h-4 w-4" />
+                  <span>Archive</span>
+                </button>
+                <button
+                  onClick={() => selectTab('rules')}
+                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
+                    activeTab === 'rules'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>Rules</span>
+                </button>
+                <button
+                  onClick={() => selectTab('sync')}
+                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
+                    activeTab === 'sync'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
+                  }`}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span>Sync</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       {!needsApprovalGate && <BroadcastTicker seasons={seasons} />}
 
-      <main key={activeTab} className="animate-page-enter w-full px-4 py-8 sm:px-6 lg:px-10">
+      <main key={activeTab} className="animate-page-enter w-full px-3 py-5 sm:px-6 sm:py-8 lg:px-10">
         {isCommissioner && pendingMembers.length > 0 && (
           <CommissionerApprovalsBanner
             pendingMembers={pendingMembers}
@@ -709,7 +882,7 @@ export default function App() {
         )}
 
         {needsApprovalGate ? (
-          <div className="mx-auto max-w-3xl py-8">
+          <div className="mx-auto max-w-3xl py-6 sm:py-8">
             <ClaimFranchiseBanner
               userEmail={session.user.email || ''}
               franchises={activeFranchises}

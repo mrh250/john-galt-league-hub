@@ -7,8 +7,27 @@
 }
 
 @layer base {
+  html,
   body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    position: relative;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #070a0f;
+    min-height: 100vh;
+    isolation: isolate;
+  }
+
+  /* GPU-safe fixed night stadium backdrop (works cleanly on iOS Safari & Android Chrome) */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-color: #070a0f;
     background-image:
       radial-gradient(ellipse 75% 45% at 15% -5%, rgba(16, 185, 129, 0.24), transparent 65%),
@@ -24,14 +43,14 @@
       url('./assets/stadium-hero.jpg');
     background-size: auto, auto, auto, auto, cover;
     background-position: center, center, center, center, center top;
-    background-attachment: fixed;
-    min-height: 100vh;
+    background-repeat: no-repeat;
+    transform: translateZ(0);
   }
 }
 
 @layer components {
   .broadcast-hero {
-    @apply relative overflow-hidden rounded-2xl border border-white/15 bg-[#0c1119]/85 p-6 shadow-2xl shadow-black/70 backdrop-blur-md;
+    @apply relative overflow-hidden rounded-2xl border border-white/15 bg-[#0c1119]/85 p-4 shadow-2xl shadow-black/70 backdrop-blur-md sm:p-6;
   }
 
   /* Cinematic parallax turf backdrop inside every broadcast-hero */
@@ -72,7 +91,7 @@
   }
 
   .broadcast-kpi {
-    @apply relative overflow-hidden rounded-xl border border-white/10 bg-[#0e141e]/80 p-4 shadow-lg backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400/40 hover:shadow-emerald-950/60;
+    @apply relative overflow-hidden rounded-xl border border-white/10 bg-[#0e141e]/80 p-3.5 shadow-lg backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400/40 hover:shadow-emerald-950/60 sm:p-4;
   }
 }
 
@@ -166,6 +185,52 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
+}
+
+/* Mobile-specific ergonomics & sticky first column on wide stat/draft tables */
+@media (max-width: 767px) {
+  .broadcast-hero::before {
+    transform: none !important;
+  }
+
+  .broadcast-hero h2 {
+    font-size: 1.875rem;
+    line-height: 1.1;
+  }
+
+  /* Prevent iOS Safari from auto-zooming on select/input focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .overflow-x-auto table th,
+  .overflow-x-auto table td {
+    padding-left: 0.625rem;
+    padding-right: 0.625rem;
+    font-size: 0.78rem;
+  }
+
+  /* Pin the first column (manager / team / round) while swiping wide tables */
+  .overflow-x-auto table th:first-child,
+  .overflow-x-auto table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: #0d121a;
+    box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.85);
+  }
+
+  .overflow-x-auto table thead th:first-child {
+    z-index: 3;
+    background-color: #111824;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

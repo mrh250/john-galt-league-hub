@@ -90,24 +90,24 @@ export const BroadcastTicker: React.FC<Props> = ({ seasons }) => {
     return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
   };
 
-  // Duplicate items for seamless infinite marquee
   const loopItems = [...items, ...items];
 
   return (
     <div className="relative overflow-hidden border-b border-white/10 bg-[#080b10]/95">
       <div className="flex w-full items-center">
-        <div className="z-10 flex shrink-0 items-center gap-1.5 border-r border-white/10 bg-[#080b10] px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
+        <div className="z-10 flex shrink-0 items-center gap-1.5 border-r border-white/10 bg-[#080b10] px-2.5 py-2 text-[10px] font-extrabold uppercase tracking-widest text-amber-300 sm:px-3.5">
           <Radio className="h-3.5 w-3.5 animate-pulse text-emerald-400" />
-          <span>League Wire</span>
+          <span className="sm:hidden">Wire</span>
+          <span className="hidden sm:inline">League Wire</span>
         </div>
 
         <div className="relative flex-1 overflow-hidden py-2">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#080b10] to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#080b10] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[#080b10] to-transparent sm:w-8" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#080b10] to-transparent sm:w-8" />
 
-          <div className="animate-ticker items-center gap-8 px-4 text-xs">
+          <div className="animate-ticker items-center gap-5 px-3 text-[11px] sm:gap-8 sm:px-4 sm:text-xs">
             {loopItems.map((item, idx) => (
-              <div key={idx} className="inline-flex shrink-0 items-center gap-2.5">
+              <div key={idx} className="inline-flex shrink-0 items-center gap-2 sm:gap-2.5">
                 <span
                   className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${badgeColor(
                     item.accent
