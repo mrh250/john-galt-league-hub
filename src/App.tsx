@@ -547,6 +547,30 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
+  // Delegated cursor-tracking neon spotlight across .broadcast-kpi & .broadcast-card-lift cards
+  useEffect(() => {
+    let rafId = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = e.target as HTMLElement | null;
+      const card = target?.closest<HTMLElement>('.broadcast-kpi, .broadcast-card-lift');
+      if (!card) return;
+      const clientX = e.clientX;
+      const clientY = e.clientY;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--spot-x', `${Math.round(clientX - rect.left)}px`);
+        card.style.setProperty('--spot-y', `${Math.round(clientY - rect.top)}px`);
+      });
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+    };
+  }, []);
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#070a0f] px-4 py-8 sm:px-8 lg:px-12">
@@ -598,30 +622,6 @@ export default function App() {
   const myFranchiseId = isApprovedMember ? myMember?.franchise_id || null : null;
   const isCommissioner = Boolean(myMember?.is_commissioner && myMember?.status === 'approved');
   const pendingMembers = isCommissioner ? members.filter((m) => m.status === 'pending') : [];
-
-  // Delegated cursor-tracking neon spotlight across .broadcast-kpi & .broadcast-card-lift cards
-  useEffect(() => {
-    let rafId = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      const target = e.target as HTMLElement | null;
-      const card = target?.closest<HTMLElement>('.broadcast-kpi, .broadcast-card-lift');
-      if (!card) return;
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--spot-x', `${Math.round(clientX - rect.left)}px`);
-        card.style.setProperty('--spot-y', `${Math.round(clientY - rect.top)}px`);
-      });
-    };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('pointermove', onPointerMove);
-    };
-  }, []);
 
   const selectTab = (tab: TabId) => {
     setActiveTab(tab);
