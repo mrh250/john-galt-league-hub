@@ -75,188 +75,226 @@ import {
   fetchPrivateLeagueData,
 } from './lib/franchiseMember';
 
-type KeepersPageId =
+type TabId =
   | 'keepers:tracker'
   | 'keepers:submissions'
   | 'keepers:pre-draft'
-  | 'keepers:draft-archive';
-
-type StatsPageId =
+  | 'keepers:draft-archive'
   | 'stats:leaderboard'
-  | 'stats:finish-matrix'
-  | 'stats:h2h'
-  | 'stats:tale-of-tape'
   | 'stats:trophy-case'
-  | 'stats:rookie-regret'
+  | 'stats:finish-matrix'
+  | 'stats:playoff-vault'
+  | 'seasons'
+  | 'stats:tale-of-tape'
+  | 'stats:h2h'
+  | 'stats:franchise-spotlight'
   | 'stats:charts'
   | 'stats:schedule-swap'
+  | 'stats:luck-lab'
   | 'stats:record-book'
   | 'stats:keeper-hof'
-  | 'stats:luck-lab'
-  | 'stats:playoff-vault'
+  | 'stats:rookie-regret'
   | 'stats:transactions'
-  | 'stats:franchise-spotlight';
-
-type LeaguePageId =
   | 'league:bulletin'
   | 'league:polls'
-  | 'seasons'
   | 'rules'
   | 'sync';
 
-type TabId = KeepersPageId | StatsPageId | LeaguePageId;
+type MenuGroupId = 'keepers' | 'standings' | 'analytics' | 'records' | 'front-office';
 
-interface DropdownMenuItem<T extends string> {
-  id: T;
+interface NavMenuItem {
+  id: TabId;
   label: string;
   description: string;
   icon: React.ReactNode;
 }
 
-const KEEPERS_PAGES: DropdownMenuItem<KeepersPageId>[] = [
-  {
-    id: 'keepers:tracker',
-    label: 'Keeper Tracker',
-    description: 'Eligible Round 2 veterans, rookie rights, and keeper draft board',
-    icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
-  },
-  {
-    id: 'keepers:submissions',
-    label: 'Keeper Submission Portal',
-    description: 'Lock in official draft-day keepers (sealed until reveal)',
-    icon: <Send className="h-4 w-4 text-sky-400" />,
-  },
-  {
-    id: 'keepers:pre-draft',
-    label: 'Pre-Draft Keeper Board',
-    description: 'Round-by-round slotted keepers and unkept draft pool preview',
-    icon: <LayoutGrid className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: 'keepers:draft-archive',
-    label: 'Draft Archive',
-    description: 'Year-by-year historical draft boards and pick logs',
-    icon: <ClipboardList className="h-4 w-4 text-emerald-400" />,
-  },
-];
+interface NavMenuGroup {
+  id: MenuGroupId;
+  label: string;
+  heading: string;
+  icon: React.ReactNode;
+  items: NavMenuItem[];
+}
 
-const STATS_PAGES: DropdownMenuItem<StatsPageId>[] = [
+const NAV_GROUPS: NavMenuGroup[] = [
   {
-    id: 'stats:leaderboard',
-    label: 'All-Time Franchise Leaderboard',
-    description: 'FPM, podiums, career W-L, All-Play %, and Net Luck',
-    icon: <Trophy className="h-4 w-4 text-amber-400" />,
+    id: 'keepers',
+    label: 'Keepers',
+    heading: 'Keepers & Drafts',
+    icon: <ShieldCheck className="h-4 w-4" />,
+    items: [
+      {
+        id: 'keepers:tracker',
+        label: 'Keeper Tracker',
+        description: 'Eligible Round 2 veterans, rookie rights, and keeper draft board',
+        icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'keepers:submissions',
+        label: 'Keeper Submission Portal',
+        description: 'Lock in official draft-day keepers (sealed until reveal)',
+        icon: <Send className="h-4 w-4 text-sky-400" />,
+      },
+      {
+        id: 'keepers:pre-draft',
+        label: 'Pre-Draft Keeper Board',
+        description: 'Round-by-round slotted keepers and unkept draft pool preview',
+        icon: <LayoutGrid className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'keepers:draft-archive',
+        label: 'Draft Archive',
+        description: 'Year-by-year historical draft boards and pick logs',
+        icon: <ClipboardList className="h-4 w-4 text-emerald-400" />,
+      },
+    ],
   },
   {
-    id: 'stats:trophy-case',
-    label: 'Trophy Case & Wall of Shame',
-    description: 'Championship banners and Toilet Bowl last-place lore',
-    icon: <Skull className="h-4 w-4 text-rose-400" />,
+    id: 'standings',
+    label: 'Standings',
+    heading: 'Standings & Awards',
+    icon: <Trophy className="h-4 w-4" />,
+    items: [
+      {
+        id: 'stats:leaderboard',
+        label: 'All-Time Leaderboard',
+        description: 'FPM, podiums, career W-L, All-Play %, and Net Luck',
+        icon: <Trophy className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'stats:trophy-case',
+        label: 'Trophy Case & Wall of Shame',
+        description: 'Championship banners and Toilet Bowl last-place lore',
+        icon: <Skull className="h-4 w-4 text-rose-400" />,
+      },
+      {
+        id: 'stats:finish-matrix',
+        label: 'Year-by-Year Finish Matrix',
+        description: 'Season-by-season final standings grid',
+        icon: <CalendarRange className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'stats:playoff-vault',
+        label: 'Playoff & Championship Vault',
+        description: 'Postseason win rates, playoff appearances, and title banners',
+        icon: <Medal className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'seasons',
+        label: 'Season Archive',
+        description: 'Browse individual season standings, rosters, and matchups',
+        icon: <Calendar className="h-4 w-4 text-sky-400" />,
+      },
+    ],
   },
   {
-    id: 'stats:tale-of-tape',
-    label: 'H2H Tale of the Tape',
-    description: 'Side-by-side rivalry boxing card between any two managers',
-    icon: <Swords className="h-4 w-4 text-amber-400" />,
+    id: 'analytics',
+    label: 'Analytics',
+    heading: 'Rivalries & Analytics',
+    icon: <BarChart3 className="h-4 w-4" />,
+    items: [
+      {
+        id: 'stats:tale-of-tape',
+        label: 'H2H Tale of the Tape',
+        description: 'Side-by-side rivalry boxing card between any two managers',
+        icon: <Swords className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'stats:h2h',
+        label: 'Head-to-Head Rivalry Matrix',
+        description: 'All-time matchup records between every franchise',
+        icon: <Swords className="h-4 w-4 text-sky-400" />,
+      },
+      {
+        id: 'stats:franchise-spotlight',
+        label: 'Franchise Spotlight',
+        description: 'Individual manager career dossier, rivalries, and keeper tree',
+        icon: <UserCheck className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'stats:charts',
+        label: 'Charts & Trendlines',
+        description: 'Interactive FPM trajectories and Luck Quadrant scatter plot',
+        icon: <LineChart className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'stats:schedule-swap',
+        label: 'Schedule Swap Simulator',
+        description: 'What-If records if every team played each other’s schedule',
+        icon: <Shuffle className="h-4 w-4 text-sky-400" />,
+      },
+      {
+        id: 'stats:luck-lab',
+        label: 'Luck & Schedule Lab',
+        description: 'Actual wins vs. expected All-Play wins and SOS extremes',
+        icon: <TrendingUp className="h-4 w-4 text-amber-400" />,
+      },
+    ],
   },
   {
-    id: 'stats:finish-matrix',
-    label: 'Year-by-Year Finish Matrix',
-    description: 'Season-by-season final standings grid',
-    icon: <CalendarRange className="h-4 w-4 text-emerald-400" />,
+    id: 'records',
+    label: 'Records',
+    heading: 'Records & History',
+    icon: <Award className="h-4 w-4" />,
+    items: [
+      {
+        id: 'stats:record-book',
+        label: 'League Record Book',
+        description: 'Single-week explosions, blowouts, nail-biters, and streaks',
+        icon: <Award className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'stats:keeper-hof',
+        label: 'Keeper Hall of Fame',
+        description: 'Longest-held rookie keepers and deepest late-round steals',
+        icon: <KeyRound className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'stats:rookie-regret',
+        label: 'The One That Got Away',
+        description: 'Drafted rookies whose keeper rights were dropped or traded',
+        icon: <Ghost className="h-4 w-4 text-rose-400" />,
+      },
+      {
+        id: 'stats:transactions',
+        label: 'Waiver Wire & Trade Ledger',
+        description: 'Most active GMs, total adds/drops, and top trade partners',
+        icon: <ArrowLeftRight className="h-4 w-4 text-sky-400" />,
+      },
+    ],
   },
   {
-    id: 'stats:h2h',
-    label: 'Head-to-Head Rivalry Matrix',
-    description: 'All-time matchup records between every franchise',
-    icon: <Swords className="h-4 w-4 text-sky-400" />,
-  },
-  {
-    id: 'stats:rookie-regret',
-    label: 'The One That Got Away',
-    description: 'Drafted rookies whose keeper rights were dropped or traded',
-    icon: <Ghost className="h-4 w-4 text-rose-400" />,
-  },
-  {
-    id: 'stats:charts',
-    label: 'Charts & Trendlines',
-    description: 'Interactive FPM trajectories and Luck Quadrant scatter plot',
-    icon: <LineChart className="h-4 w-4 text-emerald-400" />,
-  },
-  {
-    id: 'stats:schedule-swap',
-    label: 'Schedule Swap Simulator',
-    description: 'What-If records if every team played each other’s schedule',
-    icon: <Shuffle className="h-4 w-4 text-sky-400" />,
-  },
-  {
-    id: 'stats:record-book',
-    label: 'League Record Book',
-    description: 'Single-week explosions, blowouts, nail-biters, and streaks',
-    icon: <Award className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: 'stats:keeper-hof',
-    label: 'Keeper Hall of Fame',
-    description: 'Longest-held rookie keepers and deepest late-round steals',
-    icon: <KeyRound className="h-4 w-4 text-emerald-400" />,
-  },
-  {
-    id: 'stats:luck-lab',
-    label: 'Luck & Schedule Lab',
-    description: 'Actual wins vs. expected All-Play wins and SOS extremes',
-    icon: <TrendingUp className="h-4 w-4 text-sky-400" />,
-  },
-  {
-    id: 'stats:playoff-vault',
-    label: 'Playoff & Championship Vault',
-    description: 'Postseason win rates, playoff appearances, and title banners',
-    icon: <Medal className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: 'stats:transactions',
-    label: 'Waiver Wire & Trade Ledger',
-    description: 'Most active GMs, total adds/drops, and top trade partners',
-    icon: <ArrowLeftRight className="h-4 w-4 text-emerald-400" />,
-  },
-  {
-    id: 'stats:franchise-spotlight',
-    label: 'Franchise Spotlight',
-    description: 'Individual manager career dossier, rivalries, and keeper tree',
-    icon: <UserCheck className="h-4 w-4 text-sky-400" />,
-  },
-];
-
-const LEAGUE_PAGES: DropdownMenuItem<LeaguePageId>[] = [
-  {
-    id: 'league:bulletin',
-    label: "Commissioner's Bulletin",
-    description: 'Front office announcements and weekly power rankings',
-    icon: <Megaphone className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: 'league:polls',
-    label: 'League Polls & Rule Votes',
-    description: 'Verified 1-vote-per-franchise polls and live tallies',
-    icon: <Vote className="h-4 w-4 text-emerald-400" />,
-  },
-  {
-    id: 'seasons',
-    label: 'Season Archive',
-    description: 'Browse individual season standings, rosters, and matchups',
-    icon: <Calendar className="h-4 w-4 text-sky-400" />,
-  },
-  {
-    id: 'rules',
-    label: 'League Constitution & Rules',
-    description: 'Keeper eligibility, draft slots, and league bylaws',
-    icon: <BookOpen className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: 'sync',
-    label: 'Sync Status',
-    description: 'Archive sync health and season data coverage',
-    icon: <RefreshCw className="h-4 w-4 text-emerald-400" />,
+    id: 'front-office',
+    label: 'Front Office',
+    heading: 'Front Office & Governance',
+    icon: <Megaphone className="h-4 w-4" />,
+    items: [
+      {
+        id: 'league:bulletin',
+        label: "Commissioner's Bulletin",
+        description: 'Front office announcements and weekly power rankings',
+        icon: <Megaphone className="h-4 w-4 text-amber-400" />,
+      },
+      {
+        id: 'league:polls',
+        label: 'League Polls & Rule Votes',
+        description: 'Verified 1-vote-per-franchise polls and live tallies',
+        icon: <Vote className="h-4 w-4 text-emerald-400" />,
+      },
+      {
+        id: 'rules',
+        label: 'League Constitution & Rules',
+        description: 'Keeper eligibility, draft slots, and league bylaws',
+        icon: <BookOpen className="h-4 w-4 text-sky-400" />,
+      },
+      {
+        id: 'sync',
+        label: 'Sync Status',
+        description: 'Archive sync health and season data coverage',
+        icon: <RefreshCw className="h-4 w-4 text-emerald-400" />,
+      },
+    ],
   },
 ];
 
@@ -265,7 +303,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState<boolean>(Boolean(supabase));
 
   const [activeTab, setActiveTab] = useState<TabId>('keepers:tracker');
-  const [openMenu, setOpenMenu] = useState<'keepers' | 'stats' | 'league' | null>(null);
+  const [openMenu, setOpenMenu] = useState<MenuGroupId | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const navRef = useRef<HTMLElement>(null);
 
@@ -538,14 +576,6 @@ export default function App() {
   const isCommissioner = Boolean(myMember?.is_commissioner && myMember?.status === 'approved');
   const pendingMembers = isCommissioner ? members.filter((m) => m.status === 'pending') : [];
 
-  const isKeepersActive = activeTab.startsWith('keepers:');
-  const isStatsActive = activeTab.startsWith('stats:');
-  const isLeagueActive =
-    activeTab.startsWith('league:') ||
-    activeTab === 'seasons' ||
-    activeTab === 'rules' ||
-    activeTab === 'sync';
-
   const selectTab = (tab: TabId) => {
     setActiveTab(tab);
     setOpenMenu(null);
@@ -600,188 +630,72 @@ export default function App() {
             </div>
           </button>
 
-          {/* Desktop Navigation (lg+) */}
-          <nav ref={navRef} className="hidden items-center gap-1.5 lg:flex">
-            {!needsApprovalGate && (
-              <>
-                {/* Keepers Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenMenu((cur) => (cur === 'keepers' ? null : 'keepers'))}
-                    aria-expanded={openMenu === 'keepers'}
-                    aria-haspopup="menu"
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                      isKeepersActive
-                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    Keepers
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                        openMenu === 'keepers' ? 'rotate-180' : ''
+          {/* Desktop Navigation (xl+ for 5 balanced dropdowns) */}
+          <nav ref={navRef} className="hidden items-center gap-1 xl:flex">
+            {!needsApprovalGate &&
+              NAV_GROUPS.map((group) => {
+                const groupActive = group.items.some((item) => item.id === activeTab);
+                const isOpen = openMenu === group.id;
+                return (
+                  <div key={group.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenu((cur) => (cur === group.id ? null : group.id))}
+                      aria-expanded={isOpen}
+                      aria-haspopup="menu"
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                        groupActive
+                          ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                          : 'text-zinc-300 hover:bg-white/5 hover:text-white'
                       }`}
-                    />
-                  </button>
-
-                  {openMenu === 'keepers' && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
                     >
-                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                        Keepers &amp; Drafts
+                      {group.icon}
+                      {group.label}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                      >
+                        <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                          {group.heading}
+                        </div>
+                        {group.items.map((item) => {
+                          const selected = activeTab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              role="menuitem"
+                              onClick={() => selectTab(item.id)}
+                              className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                                selected
+                                  ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
+                                  : 'text-zinc-200 hover:bg-white/5'
+                              }`}
+                            >
+                              <span className="mt-0.5 shrink-0">{item.icon}</span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold leading-tight">
+                                  {item.label}
+                                </span>
+                                <span className="mt-0.5 block text-xs text-zinc-400">
+                                  {item.description}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                      {KEEPERS_PAGES.map((item) => {
-                        const selected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            role="menuitem"
-                            onClick={() => selectTab(item.id)}
-                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                              selected
-                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                                : 'text-zinc-200 hover:bg-white/5'
-                            }`}
-                          >
-                            <span className="mt-0.5 shrink-0">{item.icon}</span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold leading-tight">
-                                {item.label}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-zinc-400">
-                                {item.description}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Stats Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenMenu((cur) => (cur === 'stats' ? null : 'stats'))}
-                    aria-expanded={openMenu === 'stats'}
-                    aria-haspopup="menu"
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                      isStatsActive
-                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <BarChart3 className="h-4 w-4" />
-                    Stats
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                        openMenu === 'stats' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {openMenu === 'stats' && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 z-30 mt-2 max-h-[75vh] w-80 overflow-y-auto rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
-                    >
-                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                        League Record Book
-                      </div>
-                      {STATS_PAGES.map((item) => {
-                        const selected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            role="menuitem"
-                            onClick={() => selectTab(item.id)}
-                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                              selected
-                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                                : 'text-zinc-200 hover:bg-white/5'
-                            }`}
-                          >
-                            <span className="mt-0.5 shrink-0">{item.icon}</span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold leading-tight">
-                                {item.label}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-zinc-400">
-                                {item.description}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* League Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenMenu((cur) => (cur === 'league' ? null : 'league'))}
-                    aria-expanded={openMenu === 'league'}
-                    aria-haspopup="menu"
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                      isLeagueActive
-                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <Megaphone className="h-4 w-4" />
-                    League
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                        openMenu === 'league' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {openMenu === 'league' && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
-                    >
-                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                        Front Office &amp; Archive
-                      </div>
-                      {LEAGUE_PAGES.map((item) => {
-                        const selected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            role="menuitem"
-                            onClick={() => selectTab(item.id)}
-                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                              selected
-                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-                                : 'text-zinc-200 hover:bg-white/5'
-                            }`}
-                          >
-                            <span className="mt-0.5 shrink-0">{item.icon}</span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold leading-tight">
-                                {item.label}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-zinc-400">
-                                {item.description}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
+                    )}
+                  </div>
+                );
+              })}
 
             <div className="ml-1 flex items-center gap-1.5 border-l border-white/10 pl-3">
               <button
@@ -817,8 +731,8 @@ export default function App() {
             </div>
           </nav>
 
-          {/* Mobile Menu Button (< lg) */}
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* Mobile & Tablet Menu Button (< xl) */}
+          <div className="flex items-center gap-2 xl:hidden">
             {needsApprovalGate ? (
               <button
                 type="button"
@@ -846,9 +760,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Slide-Down Drawer */}
+        {/* Mobile & Tablet Slide-Down Drawer */}
         {mobileMenuOpen && !needsApprovalGate && (
-          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl lg:hidden">
+          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl xl:hidden">
             <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
               <button
                 type="button"
@@ -883,79 +797,33 @@ export default function App() {
               </button>
             </div>
 
-            <div className="mb-4">
-              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                Keepers &amp; Drafts
-              </div>
-              <div className="grid gap-1 sm:grid-cols-2">
-                {KEEPERS_PAGES.map((item) => {
-                  const selected = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => selectTab(item.id)}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                        selected
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
-                          : 'text-zinc-200 hover:bg-white/5'
-                      }`}
-                    >
-                      <span className="shrink-0">{item.icon}</span>
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mb-4">
-              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                Stats &amp; Record Book
-              </div>
-              <div className="grid gap-1 sm:grid-cols-2">
-                {STATS_PAGES.map((item) => {
-                  const selected = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => selectTab(item.id)}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                        selected
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
-                          : 'text-zinc-200 hover:bg-white/5'
-                      }`}
-                    >
-                      <span className="shrink-0">{item.icon}</span>
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                League &amp; Front Office
-              </div>
-              <div className="grid gap-1 sm:grid-cols-2">
-                {LEAGUE_PAGES.map((item) => {
-                  const selected = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => selectTab(item.id)}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                        selected
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
-                          : 'text-zinc-200 hover:bg-white/5'
-                      }`}
-                    >
-                      <span className="shrink-0">{item.icon}</span>
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="space-y-4">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.id}>
+                  <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                    {group.heading}
+                  </div>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    {group.items.map((item) => {
+                      const selected = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => selectTab(item.id)}
+                          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                            selected
+                              ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
+                              : 'text-zinc-200 hover:bg-white/5'
+                          }`}
+                        >
+                          <span className="shrink-0">{item.icon}</span>
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
