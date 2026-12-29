@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
 import {
+  Activity,
   ArrowLeftRight,
   Award,
   BarChart3,
@@ -51,6 +52,7 @@ import { ScheduleSwapView } from './components/stats/ScheduleSwapView';
 import { TrophyCaseView } from './components/stats/TrophyCaseView';
 import { TaleOfTheTapeView } from './components/stats/TaleOfTheTapeView';
 import { RookieRegretView } from './components/stats/RookieRegretView';
+import { PowerIndexView } from './components/stats/PowerIndexView';
 import { DraftArchiveView } from './components/keepers/DraftArchiveView';
 import { KeeperSubmissionsView } from './components/keepers/KeeperSubmissionsView';
 import { PreDraftKeeperBoardView } from './components/keepers/PreDraftKeeperBoardView';
@@ -86,6 +88,7 @@ type TabId =
   | 'stats:finish-matrix'
   | 'stats:playoff-vault'
   | 'seasons'
+  | 'stats:power-index'
   | 'stats:tale-of-tape'
   | 'stats:h2h'
   | 'stats:franchise-spotlight'
@@ -195,6 +198,12 @@ const NAV_GROUPS: NavMenuGroup[] = [
     heading: 'Rivalries & Analytics',
     icon: <BarChart3 className="h-4 w-4" />,
     items: [
+      {
+        id: 'stats:power-index',
+        label: 'Power Index & Elo Lab',
+        description: '0–100 Composite FPI sliders, weekly Elo curves, and All-Time Peak Elo',
+        icon: <Activity className="h-4 w-4 text-emerald-400" />,
+      },
       {
         id: 'stats:tale-of-tape',
         label: 'H2H Tale of the Tape',
@@ -927,6 +936,9 @@ export default function App() {
 
             {activeTab === 'stats:leaderboard' && <LeaderboardView seasons={seasons} />}
             {activeTab === 'stats:trophy-case' && <TrophyCaseView seasons={seasons} />}
+            {activeTab === 'stats:power-index' && (
+              <PowerIndexView seasons={seasons} myFranchiseId={myFranchiseId} />
+            )}
             {activeTab === 'stats:tale-of-tape' && (
               <TaleOfTheTapeView seasons={seasons} myFranchiseId={myFranchiseId} />
             )}
