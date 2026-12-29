@@ -120,9 +120,9 @@ export const ChartsView: React.FC<Props> = ({ seasons }) => {
   };
 
   // SVG dimensions for Scatter Plot
-  const scW = 640;
-  const scH = 360;
-  const scPad = 52;
+  const scW = 1040;
+  const scH = 520;
+  const scPad = 64;
   const pfValues = scatterData.map((d) => d.pf);
   const paValues = scatterData.map((d) => d.pa);
   const minPf = pfValues.length ? Math.min(...pfValues) * 0.95 : 0;
@@ -330,7 +330,7 @@ export const ChartsView: React.FC<Props> = ({ seasons }) => {
         <div className="relative mt-4 overflow-x-auto">
           <svg
             viewBox={`0 0 ${scW} ${scH}`}
-            className="mx-auto h-auto w-full max-w-3xl"
+            className="h-auto w-full min-w-[680px]"
             role="img"
             aria-label="Points For vs Points Against Quadrant"
           >
@@ -364,29 +364,29 @@ export const ChartsView: React.FC<Props> = ({ seasons }) => {
             />
 
             {/* Quadrant Labels */}
-            <text x={scW - scPad - 8} y={scPad + 16} textAnchor="end" className="fill-emerald-400/70 text-[10px] font-bold uppercase">
+            <text x={scW - scPad - 12} y={scPad + 22} textAnchor="end" className="fill-emerald-400/70 text-[12px] font-bold uppercase">
               Juggernauts (High PF, Low PA)
             </text>
-            <text x={scPad + 8} y={scPad + 16} textAnchor="start" className="fill-sky-400/70 text-[10px] font-bold uppercase">
+            <text x={scPad + 12} y={scPad + 22} textAnchor="start" className="fill-sky-400/70 text-[12px] font-bold uppercase">
               Lucky (Low PF, Low PA)
             </text>
-            <text x={scW - scPad - 8} y={scH - scPad - 8} textAnchor="end" className="fill-amber-400/70 text-[10px] font-bold uppercase">
+            <text x={scW - scPad - 12} y={scH - scPad - 12} textAnchor="end" className="fill-amber-400/70 text-[12px] font-bold uppercase">
               Battle-Tested (High PF, High PA)
             </text>
-            <text x={scPad + 8} y={scH - scPad - 8} textAnchor="start" className="fill-rose-400/70 text-[10px] font-bold uppercase">
+            <text x={scPad + 12} y={scH - scPad - 12} textAnchor="start" className="fill-rose-400/70 text-[12px] font-bold uppercase">
               Rough Year (Low PF, High PA)
             </text>
 
             {/* Axis Titles */}
-            <text x={scW / 2} y={scH - 12} textAnchor="middle" className="fill-zinc-400 text-[11px] font-semibold">
+            <text x={scW / 2} y={scH - 16} textAnchor="middle" className="fill-zinc-400 text-[13px] font-semibold">
               Points For (Higher →)
             </text>
             <text
-              x={16}
+              x={20}
               y={scH / 2}
               textAnchor="middle"
-              transform={`rotate(-90 16 ${scH / 2})`}
-              className="fill-zinc-400 text-[11px] font-semibold"
+              transform={`rotate(-90 20 ${scH / 2})`}
+              className="fill-zinc-400 text-[13px] font-semibold"
             >
               Points Against (Lower ↑)
             </text>
@@ -404,12 +404,13 @@ export const ChartsView: React.FC<Props> = ({ seasons }) => {
                   }
                   onMouseLeave={() => setHoveredDot(null)}
                 >
-                  <circle cx={cx} cy={cy} r={7} fill={d.color} fillOpacity={0.85} stroke="#090c10" strokeWidth={2} />
+                  <circle cx={cx} cy={cy} r={14} fill={d.color} fillOpacity={0.14} />
+                  <circle cx={cx} cy={cy} r={8.5} fill={d.color} fillOpacity={0.92} stroke="#090c10" strokeWidth={2} />
                   <text
                     x={cx}
-                    y={cy - 11}
+                    y={cy - 14}
                     textAnchor="middle"
-                    className="fill-zinc-200 text-[10px] font-semibold"
+                    className="fill-zinc-100 text-[12px] font-semibold"
                   >
                     {d.label}
                   </text>
