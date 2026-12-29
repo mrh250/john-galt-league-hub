@@ -10,20 +10,25 @@ import {
   ChevronDown,
   ClipboardList,
   Crown,
+  Ghost,
   KeyRound,
+  LayoutGrid,
   LineChart,
   LogOut,
   Medal,
+  Megaphone,
   Menu,
   RefreshCw,
   Send,
   ShieldCheck,
   Shuffle,
+  Skull,
   Swords,
   TrendingUp,
   Trophy,
   User,
   UserCheck,
+  Vote,
   X,
 } from 'lucide-react';
 import { SeasonDocument } from './types/league';
@@ -43,8 +48,14 @@ import { TransactionLedgerView } from './components/stats/TransactionLedgerView'
 import { FranchiseSpotlightView } from './components/stats/FranchiseSpotlightView';
 import { ChartsView } from './components/stats/ChartsView';
 import { ScheduleSwapView } from './components/stats/ScheduleSwapView';
+import { TrophyCaseView } from './components/stats/TrophyCaseView';
+import { TaleOfTheTapeView } from './components/stats/TaleOfTheTapeView';
+import { RookieRegretView } from './components/stats/RookieRegretView';
 import { DraftArchiveView } from './components/keepers/DraftArchiveView';
 import { KeeperSubmissionsView } from './components/keepers/KeeperSubmissionsView';
+import { PreDraftKeeperBoardView } from './components/keepers/PreDraftKeeperBoardView';
+import { LeaguePollsView } from './components/league/LeaguePollsView';
+import { CommissionerBulletinView } from './components/league/CommissionerBulletinView';
 import { SplashLoginGate } from './components/SplashLoginGate';
 import { BroadcastTicker } from './components/BroadcastTicker';
 import {
@@ -64,11 +75,19 @@ import {
   fetchPrivateLeagueData,
 } from './lib/franchiseMember';
 
-type KeepersPageId = 'keepers:tracker' | 'keepers:submissions' | 'keepers:draft-archive';
+type KeepersPageId =
+  | 'keepers:tracker'
+  | 'keepers:submissions'
+  | 'keepers:pre-draft'
+  | 'keepers:draft-archive';
+
 type StatsPageId =
   | 'stats:leaderboard'
   | 'stats:finish-matrix'
   | 'stats:h2h'
+  | 'stats:tale-of-tape'
+  | 'stats:trophy-case'
+  | 'stats:rookie-regret'
   | 'stats:charts'
   | 'stats:schedule-swap'
   | 'stats:record-book'
@@ -77,7 +96,15 @@ type StatsPageId =
   | 'stats:playoff-vault'
   | 'stats:transactions'
   | 'stats:franchise-spotlight';
-type TabId = 'seasons' | 'rules' | 'sync' | KeepersPageId | StatsPageId;
+
+type LeaguePageId =
+  | 'league:bulletin'
+  | 'league:polls'
+  | 'seasons'
+  | 'rules'
+  | 'sync';
+
+type TabId = KeepersPageId | StatsPageId | LeaguePageId;
 
 interface DropdownMenuItem<T extends string> {
   id: T;
@@ -100,10 +127,16 @@ const KEEPERS_PAGES: DropdownMenuItem<KeepersPageId>[] = [
     icon: <Send className="h-4 w-4 text-sky-400" />,
   },
   {
+    id: 'keepers:pre-draft',
+    label: 'Pre-Draft Keeper Board',
+    description: 'Round-by-round slotted keepers and unkept draft pool preview',
+    icon: <LayoutGrid className="h-4 w-4 text-amber-400" />,
+  },
+  {
     id: 'keepers:draft-archive',
     label: 'Draft Archive',
     description: 'Year-by-year historical draft boards and pick logs',
-    icon: <ClipboardList className="h-4 w-4 text-amber-400" />,
+    icon: <ClipboardList className="h-4 w-4 text-emerald-400" />,
   },
 ];
 
@@ -113,6 +146,18 @@ const STATS_PAGES: DropdownMenuItem<StatsPageId>[] = [
     label: 'All-Time Franchise Leaderboard',
     description: 'FPM, podiums, career W-L, All-Play %, and Net Luck',
     icon: <Trophy className="h-4 w-4 text-amber-400" />,
+  },
+  {
+    id: 'stats:trophy-case',
+    label: 'Trophy Case & Wall of Shame',
+    description: 'Championship banners and Toilet Bowl last-place lore',
+    icon: <Skull className="h-4 w-4 text-rose-400" />,
+  },
+  {
+    id: 'stats:tale-of-tape',
+    label: 'H2H Tale of the Tape',
+    description: 'Side-by-side rivalry boxing card between any two managers',
+    icon: <Swords className="h-4 w-4 text-amber-400" />,
   },
   {
     id: 'stats:finish-matrix',
@@ -125,6 +170,12 @@ const STATS_PAGES: DropdownMenuItem<StatsPageId>[] = [
     label: 'Head-to-Head Rivalry Matrix',
     description: 'All-time matchup records between every franchise',
     icon: <Swords className="h-4 w-4 text-sky-400" />,
+  },
+  {
+    id: 'stats:rookie-regret',
+    label: 'The One That Got Away',
+    description: 'Drafted rookies whose keeper rights were dropped or traded',
+    icon: <Ghost className="h-4 w-4 text-rose-400" />,
   },
   {
     id: 'stats:charts',
@@ -176,12 +227,45 @@ const STATS_PAGES: DropdownMenuItem<StatsPageId>[] = [
   },
 ];
 
+const LEAGUE_PAGES: DropdownMenuItem<LeaguePageId>[] = [
+  {
+    id: 'league:bulletin',
+    label: "Commissioner's Bulletin",
+    description: 'Front office announcements and weekly power rankings',
+    icon: <Megaphone className="h-4 w-4 text-amber-400" />,
+  },
+  {
+    id: 'league:polls',
+    label: 'League Polls & Rule Votes',
+    description: 'Verified 1-vote-per-franchise polls and live tallies',
+    icon: <Vote className="h-4 w-4 text-emerald-400" />,
+  },
+  {
+    id: 'seasons',
+    label: 'Season Archive',
+    description: 'Browse individual season standings, rosters, and matchups',
+    icon: <Calendar className="h-4 w-4 text-sky-400" />,
+  },
+  {
+    id: 'rules',
+    label: 'League Constitution & Rules',
+    description: 'Keeper eligibility, draft slots, and league bylaws',
+    icon: <BookOpen className="h-4 w-4 text-amber-400" />,
+  },
+  {
+    id: 'sync',
+    label: 'Sync Status',
+    description: 'Archive sync health and season data coverage',
+    icon: <RefreshCw className="h-4 w-4 text-emerald-400" />,
+  },
+];
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(Boolean(supabase));
 
   const [activeTab, setActiveTab] = useState<TabId>('keepers:tracker');
-  const [openMenu, setOpenMenu] = useState<'keepers' | 'stats' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'keepers' | 'stats' | 'league' | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const navRef = useRef<HTMLElement>(null);
 
@@ -193,7 +277,6 @@ export default function App() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [manualRookieOverrides, setManualRookieOverrides] = useState<Record<string, boolean>>({});
 
-  // Franchise identity state (commissioner-approved email -> franchise_id)
   const [members, setMembers] = useState<FranchiseMember[]>([]);
   const [myMember, setMyMember] = useState<FranchiseMember | null>(null);
   const [approvedFranchiseIds, setApprovedFranchiseIds] = useState<string[]>([]);
@@ -265,7 +348,6 @@ export default function App() {
     refreshMembers();
   }, [refreshMembers]);
 
-  // Load non-sensitive config + directory on startup
   useEffect(() => {
     const loadStaticConfig = async () => {
       try {
@@ -458,6 +540,11 @@ export default function App() {
 
   const isKeepersActive = activeTab.startsWith('keepers:');
   const isStatsActive = activeTab.startsWith('stats:');
+  const isLeagueActive =
+    activeTab.startsWith('league:') ||
+    activeTab === 'seasons' ||
+    activeTab === 'rules' ||
+    activeTab === 'sync';
 
   const selectTab = (tab: TabId) => {
     setActiveTab(tab);
@@ -635,41 +722,64 @@ export default function App() {
                   )}
                 </div>
 
-                <button
-                  onClick={() => selectTab('seasons')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                    activeTab === 'seasons'
-                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Calendar className="h-4 w-4" />
-                  Season Archive
-                </button>
+                {/* League Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu((cur) => (cur === 'league' ? null : 'league'))}
+                    aria-expanded={openMenu === 'league'}
+                    aria-haspopup="menu"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                      isLeagueActive
+                        ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
+                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <Megaphone className="h-4 w-4" />
+                    League
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                        openMenu === 'league' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                <button
-                  onClick={() => selectTab('rules')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                    activeTab === 'rules'
-                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  Rules
-                </button>
-
-                <button
-                  onClick={() => selectTab('sync')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                    activeTab === 'sync'
-                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/20'
-                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Sync Status
-                </button>
+                  {openMenu === 'league' && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-white/15 bg-[#101620]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                    >
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                        Front Office &amp; Archive
+                      </div>
+                      {LEAGUE_PAGES.map((item) => {
+                        const selected = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            role="menuitem"
+                            onClick={() => selectTab(item.id)}
+                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                              selected
+                                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
+                                : 'text-zinc-200 hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="mt-0.5 shrink-0">{item.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold leading-tight">
+                                {item.label}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-zinc-400">
+                                {item.description}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
@@ -739,7 +849,6 @@ export default function App() {
         {/* Mobile Slide-Down Drawer */}
         {mobileMenuOpen && !needsApprovalGate && (
           <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0b0f15]/98 px-3 pb-6 pt-3 shadow-2xl lg:hidden">
-            {/* Account Card */}
             <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
               <button
                 type="button"
@@ -774,7 +883,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Keepers & Drafts */}
             <div className="mb-4">
               <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                 Keepers &amp; Drafts
@@ -800,7 +908,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Stats & Record Book */}
             <div className="mb-4">
               <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                 Stats &amp; Record Book
@@ -826,45 +933,28 @@ export default function App() {
               </div>
             </div>
 
-            {/* League Tools */}
             <div>
               <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                League
+                League &amp; Front Office
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  onClick={() => selectTab('seasons')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
-                    activeTab === 'seasons'
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
-                  }`}
-                >
-                  <Calendar className="h-4 w-4" />
-                  <span>Archive</span>
-                </button>
-                <button
-                  onClick={() => selectTab('rules')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
-                    activeTab === 'rules'
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
-                  }`}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  <span>Rules</span>
-                </button>
-                <button
-                  onClick={() => selectTab('sync')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-semibold ${
-                    activeTab === 'sync'
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/10 bg-white/[0.03] text-zinc-300'
-                  }`}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Sync</span>
-                </button>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {LEAGUE_PAGES.map((item) => {
+                  const selected = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectTab(item.id)}
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                        selected
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
+                          : 'text-zinc-200 hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="shrink-0">{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -911,10 +1001,27 @@ export default function App() {
                 isCommissioner={isCommissioner}
               />
             )}
+            {activeTab === 'keepers:pre-draft' && (
+              <PreDraftKeeperBoardView
+                seasons={seasons}
+                manualRookieOverrides={manualRookieOverrides}
+              />
+            )}
             {activeTab === 'keepers:draft-archive' && <DraftArchiveView seasons={seasons} />}
+
             {activeTab === 'stats:leaderboard' && <LeaderboardView seasons={seasons} />}
+            {activeTab === 'stats:trophy-case' && <TrophyCaseView seasons={seasons} />}
+            {activeTab === 'stats:tale-of-tape' && (
+              <TaleOfTheTapeView seasons={seasons} myFranchiseId={myFranchiseId} />
+            )}
             {activeTab === 'stats:finish-matrix' && <FinishMatrixView seasons={seasons} />}
             {activeTab === 'stats:h2h' && <HeadToHeadView seasons={seasons} />}
+            {activeTab === 'stats:rookie-regret' && (
+              <RookieRegretView
+                seasons={seasons}
+                manualRookieOverrides={manualRookieOverrides}
+              />
+            )}
             {activeTab === 'stats:charts' && <ChartsView seasons={seasons} />}
             {activeTab === 'stats:schedule-swap' && <ScheduleSwapView seasons={seasons} />}
             {activeTab === 'stats:record-book' && <RecordBookView seasons={seasons} />}
@@ -924,6 +1031,21 @@ export default function App() {
             {activeTab === 'stats:transactions' && <TransactionLedgerView seasons={seasons} />}
             {activeTab === 'stats:franchise-spotlight' && (
               <FranchiseSpotlightView seasons={seasons} myFranchiseId={myFranchiseId} />
+            )}
+
+            {activeTab === 'league:bulletin' && (
+              <CommissionerBulletinView
+                userDisplayName={userDisplayName}
+                isCommissioner={isCommissioner}
+              />
+            )}
+            {activeTab === 'league:polls' && (
+              <LeaguePollsView
+                userEmail={session.user.email || ''}
+                userDisplayName={userDisplayName}
+                myFranchiseId={myFranchiseId}
+                isCommissioner={isCommissioner}
+              />
             )}
             {activeTab === 'seasons' && <SeasonArchiveView seasons={seasons} />}
             {activeTab === 'rules' && <RulesView />}
