@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Crown,
   Ghost,
+  HelpCircle,
   KeyRound,
   LayoutGrid,
   LineChart,
@@ -38,6 +39,7 @@ import { SeasonArchiveView } from './components/SeasonArchiveView';
 import { KeeperTrackerView } from './components/KeeperTrackerView';
 import { SyncStatusPanel } from './components/SyncStatusPanel';
 import { RulesView } from './components/RulesView';
+import { FaqView } from './components/FaqView';
 import { LeaderboardView } from './components/stats/LeaderboardView';
 import { FinishMatrixView } from './components/stats/FinishMatrixView';
 import { HeadToHeadView } from './components/stats/HeadToHeadView';
@@ -102,6 +104,7 @@ type TabId =
   | 'league:bulletin'
   | 'league:polls'
   | 'rules'
+  | 'faq'
   | 'sync';
 
 type MenuGroupId = 'keepers' | 'standings' | 'analytics' | 'records' | 'front-office';
@@ -297,6 +300,12 @@ const NAV_GROUPS: NavMenuGroup[] = [
         label: 'League Constitution & Rules',
         description: 'Keeper eligibility, draft slots, and league bylaws',
         icon: <BookOpen className="h-4 w-4 text-sky-400" />,
+      },
+      {
+        id: 'faq',
+        label: 'FAQ & Methodology',
+        description: 'How Elo, Composite FPI, Z-Scores, and keeper rules work',
+        icon: <HelpCircle className="h-4 w-4 text-amber-400" />,
       },
       {
         id: 'sync',
@@ -977,6 +986,7 @@ export default function App() {
             )}
             {activeTab === 'seasons' && <SeasonArchiveView seasons={seasons} />}
             {activeTab === 'rules' && <RulesView />}
+            {activeTab === 'faq' && <FaqView />}
             {activeTab === 'sync' && (
               <SyncStatusPanel dataSource={dataSource} syncedAt={syncedAt} seasons={seasons} />
             )}
