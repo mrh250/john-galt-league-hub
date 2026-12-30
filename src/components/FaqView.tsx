@@ -94,8 +94,8 @@ const Frac: React.FC<{ num: React.ReactNode; den: React.ReactNode; small?: boole
       small ? 'mx-0.5 text-[0.78em]' : 'mx-1'
     }`}
   >
-    <span className="border-b border-current px-1 pb-0.5">{num}</span>
-    <span className="px-1 pt-0.5">{den}</span>
+    <span className="w-full border-b border-current px-1.5 pb-1 text-center">{num}</span>
+    <span className="w-full px-1.5 pt-1 text-center">{den}</span>
   </span>
 );
 
@@ -170,10 +170,10 @@ export const FaqView: React.FC = () => {
                   <Frac
                     num="1"
                     den={
-                      <span className="inline-flex items-baseline">
-                        <span>1 + 10</span>
-                        <sup className="ml-0.5 text-[0.75em]">
-                          (<Var sym="R" sub="B" /> − <Var sym="R" sub="A" />) / 400
+                      <span className="inline-block pt-2 leading-normal">
+                        1 + 10
+                        <sup className="relative -top-[0.65em] ml-0.5 inline-block text-[0.72em] leading-none">
+                          (<Var sym="R" sub="B" /> − <Var sym="R" sub="A" />)/400
                         </sup>
                       </span>
                     }
